@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Rental Buddy</title>
   <style>
-    :root { color-scheme: light; --ink:#16302a; --muted:#66736f; --cream:#f5f1e7; --card:#fffdf8; --green:#1f6b55; --line:#d9ddd7; --amber:#a45f09; }
+    :root { color-scheme: light; --ink:#16302a; --muted:#66736f; --cream:#f5f1e7; --card:#fffdf8; --green:#1f6b55; --line:#d9ddd7; --amber:#a45f09; --red:#9c3325; }
     * { box-sizing:border-box; }
     body { margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif; color:var(--ink); background:linear-gradient(145deg,#edf5ef,var(--cream) 55%,#f7e8d1); min-height:100vh; }
     main { width:min(1120px,calc(100% - 32px)); margin:auto; padding:54px 0 80px; }
@@ -20,20 +20,50 @@
     input,select { border:1px solid #cdd5cf; background:white; color:var(--ink); }
     button { border:0; background:var(--green); color:white; font-weight:800; cursor:pointer; min-height:47px; }
     button:hover { background:#174f40; }
+    button:disabled { background:#9db3aa; cursor:progress; }
     .status { min-height:30px; margin:24px 4px 8px; color:var(--muted); }
     .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:18px; }
     article { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:22px; box-shadow:0 10px 30px rgba(30,62,52,.06); }
     .card-top { display:flex; justify-content:space-between; align-items:start; gap:16px; }
     h2 { margin:0; font-family:Georgia,serif; font-size:1.7rem; font-weight:500; }
-    .score { background:#e2f1e9; color:var(--green); border-radius:999px; padding:7px 10px; font-size:.78rem; font-weight:800; white-space:nowrap; }
+    .score { background:#e2f1e9; color:var(--green); border-radius:999px; padding:7px 10px; font-size:.72rem; font-weight:800; white-space:nowrap; text-align:center; }
+    .score small { display:block; font-weight:650; font-size:.62rem; letter-spacing:.04em; }
     .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:20px 0; }
     .fact { border-top:1px solid var(--line); padding-top:12px; }
     .fact strong { display:block; font-size:1.12rem; }
     .fact span { color:var(--muted); font-size:.75rem; }
-    ul { padding-left:20px; color:#40544e; line-height:1.5; }
-    .pending { margin-top:16px; background:#fff4df; color:var(--amber); border-radius:12px; padding:12px; font-size:.85rem; }
+    ul { padding-left:20px; color:#40544e; line-height:1.5; margin:12px 0; }
     .warning { color:var(--amber); font-size:.8rem; }
     footer { margin-top:30px; color:var(--muted); font-size:.84rem; line-height:1.6; }
+
+    .layers { display:grid; gap:8px; margin-top:16px; }
+    .layer { border-radius:12px; padding:11px 13px; font-size:.84rem; line-height:1.5; border:1px solid var(--line); }
+    .layer .tag { display:inline-block; font-size:.68rem; font-weight:800; text-transform:uppercase; letter-spacing:.07em; border-radius:999px; padding:2px 8px; margin-right:7px; vertical-align:1px; }
+    .layer-verified { background:#eaf5ee; border-color:#c4dfcf; }
+    .layer-verified .tag { background:var(--green); color:white; }
+    .layer-pending { background:#fff4df; }
+    .layer-pending .tag { background:#e8c68f; color:#5c3a05; }
+    .layer-unresolved { background:#faeae6; border-color:#eccfc7; }
+    .layer-unresolved .tag { background:var(--red); color:white; }
+    .layer-over { background:#faeae6; border-color:#eccfc7; }
+    .layer-over .tag { background:var(--amber); color:white; }
+    .provenance { display:block; margin-top:5px; color:var(--muted); font-size:.72rem; }
+    .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; }
+    .chip { background:white; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.74rem; color:#40544e; }
+
+    .toolbar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-top:14px; }
+    .loadfile { color:var(--muted); font-size:.8rem; }
+    .loadfile input { display:none; }
+    .loadfile span { text-decoration:underline; cursor:pointer; }
+
+    .skeleton { position:relative; overflow:hidden; min-height:230px; }
+    .skeleton::after { content:""; position:absolute; inset:0; background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%); animation:shimmer 1.2s infinite; }
+    .skeleton .bar { background:#e7e9e2; border-radius:8px; height:18px; margin:14px 0; }
+    .skeleton .bar.wide { height:34px; width:70%; }
+    @keyframes shimmer { from{transform:translateX(-100%)} to{transform:translateX(100%)} }
+    .state-card { grid-column:1/-1; text-align:center; padding:40px 22px; color:var(--muted); }
+    .state-card button { width:auto; margin-top:14px; padding:11px 22px; }
+
     @media (max-width:900px) { header{grid-template-columns:1fr} form{grid-template-columns:repeat(2,1fr)} .grid{grid-template-columns:1fr} }
     @media (max-width:560px) { main{width:min(100% - 20px,1120px);padding-top:28px} form{grid-template-columns:1fr} h1{font-size:3.4rem}.facts{grid-template-columns:1fr 1fr} }
   </style>
@@ -43,8 +73,9 @@
   <header>
     <div>
       <div class="eyebrow">Singapore rental intelligence</div>
+      <p style="margin:10px 0 0;font-size:1.05rem;color:var(--green);font-weight:600;">Hi Bryce, from Jasper 👋</p>
       <h1>Rental<br>Buddy</h1>
-      <p class="lead">Start with what you can spend and how much room you need. Rental Buddy finds building and unit profiles supported by signed rental history, then leaves clear spaces for live commute, amenity, and availability evidence.</p>
+      <p class="lead">Start with what you can spend and how much room you need. Rental Buddy finds building and unit profiles supported by signed rental history, then attaches live commute, amenity, and availability evidence only when a real source succeeds.</p>
     </div>
     <p class="truth"><strong>Evidence first.</strong><br>Historical rent is not a live listing. A nearby bus stop is not a verified commute. Rental Buddy keeps those truths separate.</p>
   </header>
@@ -55,59 +86,192 @@
     <label>Bedrooms<select name="bedrooms"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
     <label>Workplace<input name="workplace" value="SGInnovate" placeholder="Office or address"></label>
     <label>Max commute<input name="maximum_commute_minutes" type="number" min="5" step="5" value="20"></label>
-    <button type="submit">Find rentals</button>
+    <button type="submit" id="search-button">Find rentals</button>
   </form>
 
-  <div class="status" id="status">Ready to search the packaged rental model.</div>
+  <div class="toolbar">
+    <div class="status" id="status" role="status">Ready to search the packaged rental model.</div>
+    <label class="loadfile">Have an enrichment artifact from the CLI? <span>Load result JSON</span><input type="file" id="artifact-input" accept=".json,application/json"></label>
+  </div>
   <section class="grid" id="results"></section>
 
-  <footer>Prototype evidence uses pre-existing historical signed-rent underwriting refreshed on 27 August 2026. Results are building/unit profiles, not guaranteed active listings. Live sponsor adapters must attach their own source and checked time.</footer>
+  <footer>Prototype evidence uses pre-existing historical signed-rent underwriting refreshed on 27 August 2026. Results are building/unit profiles, not guaranteed active listings. Every live fact shown carries its provider and checked time; anything else is labelled pending or unresolved.</footer>
 </main>
 <script>
   const form = document.querySelector('#search-form');
   const results = document.querySelector('#results');
   const status = document.querySelector('#status');
+  const searchButton = document.querySelector('#search-button');
+  const artifactInput = document.querySelector('#artifact-input');
 
   function money(value) { return new Intl.NumberFormat('en-SG',{style:'currency',currency:'SGD',maximumFractionDigits:0}).format(value); }
   function escapeHtml(value) { return String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+  function layer(kind, tag, title, body, provenance) {
+    const cite = provenance ? `<span class="provenance">${escapeHtml(provenance)}</span>` : '';
+    return `<div class="layer layer-${kind}"><span class="tag">${escapeHtml(tag)}</span><strong>${escapeHtml(title)}</strong> ${body}${cite}</div>`;
+  }
+  function checkedAt(value) {
+    if (!value) return '';
+    const time = new Date(value);
+    return Number.isNaN(time.valueOf()) ? '' : ` · checked ${time.toLocaleString('en-SG')}`;
+  }
+
+  function commuteLayer(candidate) {
+    const commute = candidate.commute || {};
+    const workplace = commute.workplace ? ` to ${commute.workplace}` : '';
+    if (commute.status === 'verified') {
+      const mode = String(commute.mode || 'route').replace(/_/g,' ');
+      const overLimit = commute.within_limit === false;
+      const withinText = commute.within_limit === true ? ' — within your limit'
+        : overLimit ? ` — over your ${commute.maximum_minutes}-minute limit` : '';
+      return layer(overLimit ? 'over' : 'verified', overLimit ? 'over limit' : 'verified', 'Commute',
+        `${escapeHtml(String(Math.round(commute.minutes)))} min by ${escapeHtml(mode)}${escapeHtml(workplace)}${escapeHtml(withinText)}.`,
+        `${commute.provider || 'routing provider'}${checkedAt(commute.checked_at)}`);
+    }
+    if (commute.status === 'unresolved') {
+      return layer('unresolved', 'unresolved', 'Commute',
+        `Route check${escapeHtml(workplace)} failed (${escapeHtml(commute.reason || 'unknown reason')}). Not treated as a pass or a fail.`,
+        `${commute.provider || 'routing provider'}${checkedAt(commute.checked_at)}`);
+    }
+    if (commute.status === 'not_requested') {
+      return layer('pending', 'not requested', 'Commute', 'No workplace given, so no route was checked.');
+    }
+    return layer('pending', 'pending', 'Commute', 'Not yet checked against a real routing provider.');
+  }
+
+  function nearbyLayer(candidate) {
+    const nearby = candidate.nearby || {};
+    if (nearby.status === 'verified') {
+      const chips = [];
+      for (const [key, label] of [['mrt_stations','MRT'],['bus_stops','Bus'],['groceries','Grocery'],['schools','School']]) {
+        for (const item of (nearby[key] || []).slice(0, 2)) {
+          chips.push(`<span class="chip">${escapeHtml(label)}: ${escapeHtml(item.name)} · ${escapeHtml(String(item.straight_line_distance_m))}m*</span>`);
+        }
+      }
+      const body = chips.length ? `<div class="chips">${chips.join('')}</div>` : 'No amenities found in the search radius.';
+      return layer('verified', 'verified', 'Nearby', body,
+        `${nearby.provider || 'map provider'}${checkedAt(nearby.checked_at)} · *straight-line distance, not travel time`);
+    }
+    if (nearby.status === 'unresolved') {
+      return layer('unresolved', 'unresolved', 'Nearby',
+        `Amenity lookup failed (${escapeHtml(nearby.reason || 'unknown reason')}).`,
+        `${nearby.provider || 'map provider'}${checkedAt(nearby.checked_at)}`);
+    }
+    return layer('pending', 'pending', 'Nearby', 'Bus, MRT, grocery, and school data not yet retrieved from a real source.');
+  }
+
+  function availabilityLayer(candidate) {
+    const availability = candidate.availability || {};
+    if (availability.status === 'verified') {
+      return layer('verified', 'verified', 'Availability',
+        `${escapeHtml(String(availability.active_listing_count ?? '?'))} active listing(s) found.`,
+        `${availability.provider || availability.source || 'live source'}${checkedAt(availability.checked_at)}`);
+    }
+    if (availability.status === 'unresolved') {
+      return layer('unresolved', 'unresolved', 'Availability',
+        `Live listing check failed (${escapeHtml(availability.reason || 'unknown reason')}). A blocked check is not “no listings”.`,
+        `${availability.provider || 'live source'}${checkedAt(availability.checked_at)}`);
+    }
+    if (availability.status === 'not_checked' || !availability.status) {
+      return layer('pending', 'not checked', 'Availability', 'No live listing source has been queried. This profile is not a listing.');
+    }
+    return layer('pending', escapeHtml(availability.status), 'Availability', 'Status reported without live proof; treated as unchecked. This profile is not a listing.');
+  }
+
   function card(candidate) {
     const rent = candidate.rental_evidence;
     const unit = candidate.unit_profile;
     const reasons = candidate.reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join('');
-    const warnings = candidate.warnings.length ? `<p class="warning">Check: ${candidate.warnings.map(escapeHtml).join(', ')}</p>` : '';
+    const warnings = candidate.warnings.length ? `<p class="warning">Check: ${candidate.warnings.map(escapeHtml).join(' · ')}</p>` : '';
     return `<article>
-      <div class="card-top"><div><div class="eyebrow">District ${escapeHtml(candidate.district || '—')}</div><h2>${escapeHtml(candidate.building)}</h2></div><span class="score">${candidate.recommendation_score}/100</span></div>
+      <div class="card-top"><div><div class="eyebrow">District ${escapeHtml(candidate.district || '—')}</div><h2>${escapeHtml(candidate.building)}</h2></div><span class="score" title="Blend of evidence confidence, recency, evidence count, value, and budget safety — not building quality">${candidate.recommendation_score}/100<small>evidence score</small></span></div>
       <div class="facts">
-        <div class="fact"><strong>${money(rent.fair_rent_expected)}</strong><span>expected rent</span></div>
+        <div class="fact"><strong>${money(rent.fair_rent_expected)}</strong><span>expected historical rent</span></div>
         <div class="fact"><strong>${unit.size_sqft.toLocaleString()} sqft</strong><span>${escapeHtml(unit.bedrooms)} bedroom</span></div>
         <div class="fact"><strong>S$${Number(rent.rent_psf_expected).toFixed(2)}</strong><span>rent PSF / month</span></div>
         <div class="fact"><strong>${escapeHtml(rent.confidence_grade)}</strong><span>evidence confidence</span></div>
         <div class="fact"><strong>${rent.evidence_count}</strong><span>signed-rent records</span></div>
-        <div class="fact"><strong>${escapeHtml(rent.latest_contract_month)}</strong><span>latest evidence</span></div>
+        <div class="fact"><strong>${escapeHtml(rent.latest_contract_month || 'unresolved')}</strong><span>latest evidence</span></div>
+      </div>
+      <div class="layers">
+        ${layer('verified', 'historical', 'Fair rent', `${money(rent.fair_rent_low)}–${money(rent.fair_rent_high)} from signed-rent underwriting. Not a live listing price.`, 'packaged URA signed-rent evidence')}
+        ${commuteLayer(candidate)}
+        ${nearbyLayer(candidate)}
+        ${availabilityLayer(candidate)}
       </div>
       <ul>${reasons}</ul>${warnings}
-      <div class="pending">Commute, nearby amenities, and live availability are awaiting sponsor-backed enrichment.</div>
     </article>`;
   }
 
+  function renderLoading() {
+    results.innerHTML = Array.from({length:2}, () =>
+      '<article class="skeleton" aria-hidden="true"><div class="bar wide"></div><div class="bar"></div><div class="bar"></div><div class="bar" style="width:55%"></div></article>'
+    ).join('');
+  }
+  function renderEmpty() {
+    results.innerHTML = '<article class="state-card"><h2>No supported profiles matched</h2><p>No building had recent signed-rent evidence inside that budget and size. Try raising the budget, lowering the minimum size, or removing the bedroom filter.</p></article>';
+  }
+  function renderError(message) {
+    results.innerHTML = `<article class="state-card"><h2>Search failed</h2><p>${escapeHtml(message)}</p><button type="button" id="retry-button">Try again</button></article>`;
+    document.querySelector('#retry-button').addEventListener('click', search);
+  }
+  function renderResult(data, sourceNote) {
+    const enrichment = data.summary.enrichment;
+    const enrichedNote = enrichment ? ` Live enrichment: commute verified for ${enrichment.commute_verified}, amenities for ${enrichment.nearby_verified} of ${data.candidates.length} candidates.` : '';
+    status.textContent = `${data.summary.matched_projects_before_limit} buildings fit the historical budget-and-size screen; showing the strongest evidence profiles.${enrichedNote}${sourceNote || ''}`;
+    if (!data.candidates.length) { renderEmpty(); return; }
+    results.innerHTML = data.candidates.map(card).join('');
+  }
+
   async function search(event) {
-    if (event) event.preventDefault();
+    if (event && event.preventDefault) event.preventDefault();
     status.textContent = 'Searching historical signed-rent evidence…';
-    results.innerHTML = '';
+    searchButton.disabled = true;
+    renderLoading();
     const parameters = new URLSearchParams(new FormData(form));
     parameters.set('limit','4');
     try {
       const response = await fetch(`/api/recommendations?${parameters}`);
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'Search failed');
-      status.textContent = `${data.summary.matched_projects_before_limit} buildings fit the historical budget-and-size screen; showing the four strongest evidence profiles.`;
-      results.innerHTML = data.candidates.length ? data.candidates.map(card).join('') : '<article>No supported profiles matched. Try a different budget or size.</article>';
+      if (!response.ok) throw new Error(data.error || `Search failed (HTTP ${response.status})`);
+      renderResult(data);
     } catch (error) {
-      status.textContent = `Could not search: ${error.message}`;
+      status.textContent = 'Could not complete the search.';
+      renderError(error.message);
+    } finally {
+      searchButton.disabled = false;
     }
   }
+
+  artifactInput.addEventListener('change', async () => {
+    const file = artifactInput.files[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      const data = parsed.result || parsed; // accept a raw result or a CLI enrichment artifact
+      if (data.schema_version !== 'rental-buddy-result-1.0') throw new Error('Not a Rental Buddy result file');
+      renderResult(data, ` Loaded from file “${file.name}”.`);
+    } catch (error) {
+      status.textContent = 'Could not load that file.';
+      renderError(error.message);
+    } finally {
+      artifactInput.value = '';
+    }
+  });
+
   form.addEventListener('submit', search);
-  search();
+
+  // Shareable searches: prefill the form from URL query parameters.
+  const initial = new URLSearchParams(location.search);
+  for (const element of form.elements) {
+    if (element.name && initial.has(element.name)) element.value = initial.get(element.name);
+  }
+  // QA-only freeze hook so reviewers can capture each UI state; never set by the app itself.
+  const frozenState = initial.get('qa_state');
+  if (frozenState === 'loading') { status.textContent = 'Searching historical signed-rent evidence…'; renderLoading(); }
+  else if (frozenState === 'empty') { renderEmpty(); }
+  else if (frozenState === 'error') { renderError('Simulated failure for QA evidence.'); }
+  else search();
 </script>
 </body>
 </html>

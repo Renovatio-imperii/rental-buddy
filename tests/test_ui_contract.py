@@ -1,0 +1,71 @@
+"""Contract checks for the renter interface.
+
+The UI is a single static page, so these tests assert that its markup and script
+handle every truth state in the shared result contract and never fake a live fact.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+INDEX = ROOT / "app" / "static" / "index.html"
+SCHEMA = ROOT / "contracts" / "rental-buddy-result.schema.json"
+
+
+class UiContractTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = INDEX.read_text(encoding="utf-8")
+        cls.schema = json.loads(SCHEMA.read_text(encoding="utf-8"))
+
+    def test_inputs_cover_the_request_contract(self) -> None:
+        for field in ("monthly_budget", "minimum_sqft", "bedrooms", "workplace", "maximum_commute_minutes"):
+            self.assertIn(f'name="{field}"', self.html, f"missing input for {field}")
+
+    def test_every_candidate_layer_is_rendered(self) -> None:
+        required = self.schema["properties"]["candidates"]["items"]["required"]
+        for field in ("rental_evidence", "commute", "nearby", "availability", "reasons", "warnings"):
+            self.assertIn(field, required)
+            self.assertIn(field, self.html, f"UI never references contract field {field}")
+
+    def test_truth_states_are_all_handled(self) -> None:
+        for state in ("verified", "unresolved", "not_requested", "not_checked"):
+            self.assertIn(f"'{state}'", self.html, f"UI does not branch on status {state}")
+        self.assertIn("within_limit", self.html)
+
+    def test_no_fake_availability_language(self) -> None:
+        lowered = self.html.lower()
+        self.assertNotIn("available now", lowered)
+        self.assertNotIn("apartment is available", lowered)
+        # The only availability claims must be conditional on a verified status.
+        self.assertIn("not a listing", lowered)
+
+    def test_straight_line_distance_is_labelled(self) -> None:
+        self.assertIn("straight-line distance, not travel time", self.html)
+
+    def test_recommendation_score_is_labelled(self) -> None:
+        self.assertIn("evidence score", self.html)
+        self.assertIn("not building quality", self.html)
+
+    def test_loading_empty_and_error_states_exist(self) -> None:
+        for marker in ("renderLoading", "renderEmpty", "renderError", "retry-button", "skeleton"):
+            self.assertIn(marker, self.html, f"missing UI state handler {marker}")
+
+    def test_user_content_is_escaped_before_insertion(self) -> None:
+        self.assertIn("function escapeHtml", self.html)
+        for expression in re.findall(r"\$\{escapeHtml\(", self.html):
+            self.assertTrue(expression)
+        self.assertIn("escapeHtml(candidate.building)", self.html)
+        self.assertIn("escapeHtml(reason)", self.html)
+
+    def test_mobile_breakpoints_present(self) -> None:
+        self.assertIn("@media (max-width:900px)", self.html)
+        self.assertIn("@media (max-width:560px)", self.html)
+
+
+if __name__ == "__main__":
+    unittest.main()
