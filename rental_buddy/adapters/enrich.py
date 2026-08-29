@@ -278,7 +278,14 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=DEFAULT_ARTIFACT_DIR)
     # Lifestyle preferences are applied after enrichment, because that is when
     # the evidence they judge actually exists.
+    #
+    # Two filters name the same thing as the search arguments above, so
+    # registering them again makes argparse refuse to build the parser at all.
+    # The search value is reused for those keys instead.
+    search_provided = {"min_sqft", "bedrooms"}
     for definition in FILTERS:
+        if definition.key in search_provided:
+            continue
         parser.add_argument(f"--{definition.key.replace('_', '-')}", type=float, default=None,
                             help=f"{definition.label} ({definition.unit})")
     parser.add_argument("--unknown-policy", choices=list(UNKNOWN_POLICIES), default="keep",
