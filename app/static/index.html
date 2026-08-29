@@ -34,6 +34,7 @@
       --hud:rgba(0,255,255,.6);
       --panel-radius:14px;
       --rail:340px;
+      --topbar-h:41px;
     }
     /* Palette variant B — warmer amber console, same contrast contract.
        Applied with data-palette="amber" on <html>; default (no attribute) is A. */
@@ -51,13 +52,16 @@
     button,input,select { font:inherit; color:inherit; }
 
     /* ---------- shell ---------- */
-    .shell { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr auto auto;
-      height:100vh; height:100dvh; }
+    /* The scene is the page. Every other surface is a window floating over it,
+       so the map runs the full width and height of the screen underneath. */
+    .shell { position:relative; height:100vh; height:100dvh; overflow:hidden; }
     .shell > * { min-width:0; }
 
     .topbar {
+      position:absolute; top:0; left:0; right:0; z-index:7; height:var(--topbar-h);
       display:flex; align-items:center; gap:18px; padding:9px 16px;
-      border-bottom:1px solid var(--glass-border); background:rgba(8,8,14,.9);
+      border-bottom:1px solid var(--glass-border); background:var(--glass-bg);
+      backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
       font-family:var(--font-mono); font-size:10.5px; letter-spacing:1.3px; text-transform:uppercase;
       white-space:nowrap; overflow-x:auto; scrollbar-width:none;
     }
@@ -73,7 +77,7 @@
     @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
 
     /* ---------- stage ---------- */
-    .viewport { position:relative; overflow:hidden; min-width:0; }
+    .viewport { position:absolute; inset:0; z-index:0; overflow:hidden; min-width:0; }
     .stage { position:absolute; inset:0; overflow:hidden; background:#05050a; }
     #plot { position:absolute; inset:0; width:100%; height:100%; }
     #plot .cesium-widget, #plot .cesium-widget canvas { width:100%; height:100%; }
@@ -96,8 +100,8 @@
     }
     .hud-tl { top:12px; left:calc(var(--rail) + 28px); }
     .hud-tr { top:12px; right:calc(var(--rail) + 28px); text-align:right; }
-    .hud-bl { bottom:12px; left:calc(var(--rail) + 28px); }
-    .hud-br { bottom:12px; right:calc(var(--rail) + 28px); text-align:right; }
+    .hud-bl { bottom:calc(var(--deck-h, 130px) + 20px); left:calc(var(--rail) + 28px); }
+    .hud-br { bottom:calc(var(--deck-h, 130px) + 20px); right:calc(var(--rail) + 28px); text-align:right; }
     .hud-corner .k { color:rgba(0,255,255,.38); }
 
     (async () => {
@@ -137,7 +141,7 @@
 
     /* ---------- rails ---------- */
     .rail {
-      position:absolute; top:12px; bottom:12px; width:var(--rail);
+      position:absolute; top:calc(var(--topbar-h) + 12px); bottom:12px; width:var(--rail);
       background:var(--glass-bg); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
       border:1px solid var(--glass-border); border-radius:var(--panel-radius);
       display:flex; flex-direction:column; overflow:hidden; z-index:5;
@@ -212,7 +216,7 @@
       border:1px solid rgba(255,180,84,.22); color:var(--warn); font-size:11.5px; line-height:1.5; }
 
     /* ---------- spoken brief ---------- */
-    .brief { background:rgba(8,8,14,.94); border-top:1px solid var(--glass-border); padding:10px 14px 2px; }
+    .brief { background:none; border-bottom:1px solid var(--glass-border); padding:10px 14px 8px; }
 
     /* The microphone is the primary control, so it is sized like one. */
     .mic { display:flex; align-items:center; gap:8px; flex:0 0 auto; cursor:pointer;
@@ -225,6 +229,9 @@
 
     /* Listening is a live state, so it is shown as one and not merely written. */
     .mic.listening { background:rgba(255,90,110,.16); border-color:rgba(255,90,110,.6); color:#ff8fa3; }
+    /* Held open: the conversation continues between utterances. */
+    .mic.held { border-style:solid; box-shadow:0 0 0 1px rgba(255,90,110,.35); }
+    .mic.held .mic-label::after { content:' · on'; opacity:.75; }
     .mic.listening .mic-glyph { animation:mic-live 1.1s ease-in-out infinite; }
     .mic.listening::after { content:""; position:absolute; inset:-4px; border-radius:11px;
       border:1px solid rgba(255,90,110,.45); animation:mic-ring 1.6s ease-out infinite; pointer-events:none; }
@@ -272,43 +279,32 @@
     .chip-click:hover { border-color:var(--accent); color:var(--text-primary); }
     .chip-on { border-color:var(--accent); background:var(--accent-dim); color:var(--text-primary); }
 
-    /* ---------- lifestyle preferences ---------- */
-    .pref-holder { position:relative; flex:0 0 auto; }
-    #pref-toggle b { color:var(--accent); font-weight:700; }
-    #pref-toggle[aria-expanded="true"] { border-color:var(--accent); color:var(--accent); }
-    .pref-pop { position:absolute; bottom:calc(100% + 8px); right:0; z-index:20; width:max(280px,26vw);
-      display:flex; flex-direction:column; gap:9px; padding:11px; border-radius:11px;
-      background:rgba(10,11,18,.98); border:1px solid var(--glass-border);
-      box-shadow:0 12px 34px rgba(0,0,0,.6);
-      font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.1px; text-transform:uppercase; }
-    /* A class-level display beats the user-agent [hidden] rule, so the closed
-       state has to be stated here or the panel opens itself. */
-    .pref-pop[hidden] { display:none; }
-    .pref-pop-row { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
-    .prefs-chips { display:flex; gap:6px; flex-wrap:wrap; }
-    .prefs-chips:empty::after { content:"none — showing every property that fits budget and size";
-      color:var(--text-dim); text-transform:none; letter-spacing:.4px; font-size:10px; }
-    .pref-chip { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:8px;
-      border:1px solid rgba(0,212,255,.35); background:rgba(0,212,255,.1); color:var(--text-primary); }
-    .pref-chip input { width:52px; background:transparent; border:0; border-bottom:1px dashed rgba(255,255,255,.3);
-      color:var(--accent); font-family:var(--font-mono); font-size:9.5px; text-align:right; padding:0 2px; }
-    .pref-chip button { background:none; border:0; cursor:pointer; color:var(--text-dim); font-size:12px;
-      line-height:1; padding:0 1px; }
-    .pref-chip button:hover { color:var(--bad); }
-    .pref-add, .pref-policy select { background:rgba(255,255,255,.04); color:var(--text-secondary);
-      border:1px solid var(--glass-border); border-radius:8px; padding:4px 7px;
-      font-family:var(--font-mono); font-size:9.5px; }
-    .pref-policy { display:inline-flex; align-items:center; gap:5px; color:var(--text-dim); }
+    /* One window, sized to its contents, held between the two rails so it never
+       covers them, and translucent over the scene like every other panel. */
+    .deck {
+      position:absolute; z-index:6; bottom:12px;
+      left:calc(var(--rail) + 24px); right:calc(var(--rail) + 24px);
+      width:max-content; max-width:calc(100% - (var(--rail) + 24px) * 2); margin:0 auto;
+      background:var(--glass-bg); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+      border:1px solid var(--glass-border); border-radius:var(--panel-radius);
+      display:flex; flex-direction:column;
+    }
+    /* Inside the window the layer toggles are a row, not a panel of their own. */
+    .deck .controls-layers { position:static; transform:none; margin:0; background:none;
+      backdrop-filter:none; -webkit-backdrop-filter:none; border:0;
+      border-bottom:1px solid var(--glass-border); border-radius:0; padding:7px 12px;
+      flex-wrap:wrap; justify-content:flex-start; }
+    .deck .controls-layers:empty { display:none; }
 
-    .console { border-top:1px solid var(--glass-border); background:rgba(8,8,14,.94);
-      padding:11px 14px; display:flex; gap:11px; align-items:flex-end; flex-wrap:wrap; }
+    .console { background:none; border:0;
+      padding:11px 14px; display:flex; gap:9px; align-items:flex-end; flex-wrap:wrap; }
     .console label { display:grid; gap:5px; font-family:var(--font-mono); font-size:8.8px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-dim); }
     .console { position:relative; }
     .console input,.console select { background:rgba(255,255,255,.05); border:1px solid var(--glass-border);
-      border-radius:8px; padding:8px 10px; font-family:var(--font-mono); font-size:12.5px; min-width:0; width:96px; }
-    .console input[name=district] { width:72px; }
+      border-radius:8px; padding:8px 10px; font-family:var(--font-mono); font-size:12.5px; min-width:0; width:88px; }
+    .console input[name=district] { width:66px; }
     .console input:focus,.console select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-dim); }
-    .console input[name=workplace] { width:150px; }
+    .console input[name=workplace] { width:132px; }
     .btn { background:var(--accent); color:#04121a; border:0; border-radius:8px; padding:9px 18px; cursor:pointer;
       font-family:var(--font-mono); font-size:11px; font-weight:700; letter-spacing:1.3px; text-transform:uppercase;
       min-height:36px; transition:filter .15s; }
@@ -317,9 +313,8 @@
     .btn-ghost { background:transparent; border:1px solid var(--glass-border); color:var(--text-secondary); }
     .btn-ghost:hover { border-color:var(--accent); color:var(--accent); filter:none; }
     .console .spacer { margin-left:auto; }
-    .loadfile input { display:none; }
     .statusline { font-family:var(--font-mono); font-size:10px; letter-spacing:.7px; color:var(--text-secondary);
-      padding:0 14px 9px; background:rgba(8,8,14,.94); line-height:1.6; }
+      padding:0 14px 9px; background:none; line-height:1.6; }
 
     /* ---------- scene notes ---------- */
     .plot-note { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:4;
@@ -361,8 +356,6 @@
       .console input,.console select { width:100%; }
       .console .btn { flex:1 1 100%; }
       .console .spacer { display:none; }
-      .console .loadfile { flex:1 1 100%; }
-      .console .loadfile .btn { width:100%; }
     }
     @media (max-width:560px) {
       .stage { height:46vh; min-height:290px; }
@@ -384,7 +377,6 @@
     <span class="tele">signed rents through <b id="tele-latest">—</b></span>
     <span class="tele" id="tele-board" hidden></span>
     <span class="spacer"></span>
-    <span class="tele">OPERATOR <b>JASPER</b> · P-2</span>
     <span class="tele" id="tele-clock">—</span>
   </div>
 
@@ -418,8 +410,6 @@
 
     <div class="plot-note" id="plot-note"></div>
 
-    <div class="controls controls-layers" id="layer-toggles"></div>
-
   </div>
 
     <aside class="rail rail-left">
@@ -433,9 +423,15 @@
     </aside>
   </div>
 
+  <!-- The console floats over the scene as one window, the way the shortlist
+       and dossier do, so the map runs edge to edge underneath it. -->
+  <div class="deck">
+
+    <div class="controls controls-layers" id="layer-toggles"></div>
+
   <!-- Shown only when the microphone has something to report: what it heard,
        the fields read from it, and anything it could not place. Kept out of the
-       layout entirely the rest of the time so the scene keeps the height. -->
+       layout entirely the rest of the time so the window stays small. -->
   <div class="brief" id="brief" hidden>
     <div class="brief-heard" id="brief-heard" aria-live="polite"></div>
     <div class="chips-row" id="brief-chips" aria-live="polite"></div>
@@ -446,6 +442,7 @@
     <label>Min sqft<input name="minimum_sqft" type="number" min="100" step="10" value="600" required></label>
     <label>Beds<select name="bedrooms"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
     <label>District<input name="district" type="text" inputmode="numeric" placeholder="any"></label>
+    <label>Area<input name="area" type="text" placeholder="anywhere" style="width:118px"></label>
     <label>Workplace<input name="workplace" value="SGInnovate" placeholder="Office or address"></label>
     <label>Max commute<input name="maximum_commute_minutes" type="number" min="5" step="5" value="20"></label>
     <button class="mic" type="button" id="mic-button" aria-pressed="false" title="Search by voice">
@@ -455,30 +452,10 @@
     <button class="btn" type="submit" id="search-button">Acquire</button>
     <span class="spacer"></span>
 
-    <!-- Preferences keep every capability they had; they simply stop holding a
-         whole row open above the scene. The count is on the button, so a filter
-         that is silently narrowing the results can never be out of sight. -->
-    <div class="pref-holder">
-      <button class="btn btn-ghost" type="button" id="pref-toggle" aria-expanded="false"
-              aria-controls="pref-pop">Must have <b id="pref-count">none</b></button>
-      <div class="pref-pop" id="pref-pop" hidden>
-        <div class="prefs-chips" id="pref-chips"></div>
-        <div class="pref-pop-row">
-          <select class="pref-add" id="pref-add"><option value="">+ Add preference…</option></select>
-          <label class="pref-policy" title="What to do with a property whose evidence is missing or whose provider failed">
-            Unverifiable
-            <select id="pref-policy">
-              <option value="keep">keep &amp; warn</option>
-              <option value="exclude">exclude</option>
-            </select>
-          </label>
-        </div>
-      </div>
-    </div>
-    <span class="loadfile"><button class="btn btn-ghost" type="button" id="loadfile-btn">Load enrichment</button>
-    <input type="file" id="artifact-input" accept=".json,application/json"></span>
   </form>
   <div class="statusline" id="status">Standing by. The packaged model holds historical signed-rent evidence only.</div>
+
+  </div>
 
 </div>
 
@@ -513,13 +490,18 @@
 const MARINA_BAY_SANDS = { lon: 103.8607, lat: 1.2834 };
 const OPENING_HEADING = 118;          // looking ESE, across the bay onto the towers
 const OPENING_PITCH = -25;
-const OPENING_RANGE = 2000;           // metres back from the towers
+/* The session arrives tight on the towers and then draws back, so the scale of
+   the thing registers before the frame widens: the settled view is arrived at
+   rather than simply presented. Both figures are the camera's standoff from the
+   towers, not its altitude — at this tilt 300 m back sits about 250 m up. */
+const OPENING_RANGE_START = 300;      // metres back from the towers, on arrival
+const OPENING_RANGE = 600;            // metres back, where it settles
+const OPENING_PULL_BACK_SECONDS = 2.6;
 const OPENING_FLAT_ALTITUDE = 6000;   // metres, the 2D fallback
 
 const form = document.querySelector('#search-form');
 const statusLine = document.querySelector('#status');
 const searchButton = document.querySelector('#search-button');
-const artifactInput = document.querySelector('#artifact-input');
 const contactsEl = document.querySelector('#contacts');
 const dossierEl = document.querySelector('#dossier');
 const plotNote = document.querySelector('#plot-note');
@@ -623,9 +605,9 @@ async function buildScene() {
   document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE';
 
   // Framed before the 3D source is known so the first tiles requested are the
-  // ones the operator will actually be looking at. It is re-applied once that
-  // source settles, because the 2D fallback morphs the camera out from under it.
-  frameOpeningView({ flat: false });
+  // ones the operator will actually be looking at, and framed tight, because
+  // the pull-back below starts here.
+  frameOpeningView({ range: OPENING_RANGE_START, flat: false });
 
   scene.postRender.addEventListener(updateCameraHud);
   // Terrain and imagery stream in after the camera has stopped moving, so on
@@ -639,7 +621,10 @@ async function buildScene() {
   const source = await attachPhotorealistic();
   document.querySelector('#hud-terrain').textContent =
     source === 'ion' ? await attachTerrain() : TERRAIN_UNUSED[source];
-  frameOpeningView();
+  // Held until now so the move happens against real geometry rather than an
+  // empty ellipsoid; the flat fallback has nothing to draw back from and simply
+  // takes its own view.
+  frameOpeningView({ duration: sceneIs3D ? OPENING_PULL_BACK_SECONDS : 0 });
   redraw();
 
   sceneReady = true;
@@ -1218,7 +1203,7 @@ function contactSphere() {
 /* Put the camera on the opening frame. `flat` defaults to whatever the scene
    actually is, and is forced only during boot, before the 3D source has been
    settled. A duration of 0 sets the view outright rather than flying. */
-function frameOpeningView({ duration = 0, flat = !sceneIs3D } = {}) {
+function frameOpeningView({ duration = 0, range = OPENING_RANGE, flat = !sceneIs3D } = {}) {
   if (!viewer || viewer.isDestroyed()) return;
   if (flat) {
     camera().setView({
@@ -1236,7 +1221,7 @@ function frameOpeningView({ duration = 0, flat = !sceneIs3D } = {}) {
       offset: new Cesium.HeadingPitchRange(
         Cesium.Math.toRadians(OPENING_HEADING),
         Cesium.Math.toRadians(OPENING_PITCH),
-        OPENING_RANGE),
+        range),
     });
   }
   redraw();
@@ -1521,9 +1506,11 @@ function renderContacts() {
   document.querySelector('#contacts-count').textContent = list.length ? `${list.length} PROPERTIES` : '—';
   if (!list.length) {
     // Nothing is screened until the operator asks for it, so an untouched
-    // session shows the invitation rather than an empty panel.
+    // session shows the invitation rather than an empty panel. It points at the
+    // microphone, because the spoken session runs the search itself every time
+    // it hears a criterion; Acquire is only for the fields below.
     contactsEl.innerHTML = state.searched ? '' :
-      `<p class="rail-idle">No shortlist yet. Give a brief — budget, size, bedrooms — and <b>Acquire</b> to screen the packaged signed-rent model.</p>`;
+      `<p class="rail-idle">No shortlist yet. Press <b>Speak</b> and say what you need — the shortlist is rebuilt each time the conversation adds or changes a criterion.</p>`;
     return;
   }
 
@@ -1615,7 +1602,7 @@ function renderPlotNote() {
 
   if (!total && !state.searched) {
     plotNote.innerHTML = `<div class="big cue">Marina Bay · standing by</div>
-      <div class="small">No shortlist has been screened yet. Set a budget and size, then <b>Acquire</b>; the properties that match are placed in the scene, and picking one from the shortlist flies the camera to it.</div>`;
+      <div class="small">Nothing has been screened yet. Press <b>Speak</b> and say what you need — budget, size, area — and the shortlist refines as the conversation goes. Whatever matches is placed in the scene; picking one flies the camera to it. The fields below and <b>Acquire</b> are the typed way in.</div>`;
   } else if (!total) {
     plotNote.innerHTML = `<div class="big">No properties</div>
       <div class="small">Set a budget and size, then <b>Acquire</b> to screen the packaged signed-rent model.</div>`;
@@ -1868,92 +1855,6 @@ function renderError(message) {
   document.querySelector('#retry-button').addEventListener('click', search);
 }
 
-/* ---------- lifestyle preferences ----------
-   Definitions come from /api/lifestyle-filters so the interface never restates
-   what a filter means. Chips are the shared representation: the future voice
-   layer will add the same entries, and both produce identical request fields. */
-const prefState = new Map();          // filter key -> numeric value
-let filterDefinitions = [];
-const PREF_DEFAULTS = {
-  grocery_within_m: 500, mrt_within_m: 800, bus_within_m: 300,
-  min_restaurants: 10, max_commute_minutes: 20, min_sqft: 600, bedrooms: 2,
-};
-
-async function loadFilterDefinitions() {
-  try {
-    const response = await fetch('/api/lifestyle-filters');
-    const data = await response.json();
-    filterDefinitions = data.filters || [];
-  } catch {
-    filterDefinitions = [];      // The console still works; preferences are simply unavailable.
-  }
-  const add = document.querySelector('#pref-add');
-  add.innerHTML = '<option value="">+ Add preference…</option>' + filterDefinitions
-    .map(f => `<option value="${escapeHtml(f.key)}">${escapeHtml(f.label)}</option>`).join('');
-  add.disabled = !filterDefinitions.length;
-  renderPrefChips();
-}
-
-/* The single entry point a voice layer will call: same state, same request. */
-function setPreference(key, value) {
-  if (!filterDefinitions.some(f => f.key === key)) return false;
-  const number = Number(value);
-  if (!Number.isFinite(number) || number <= 0) return false;
-  prefState.set(key, number);
-  renderPrefChips();
-  return true;
-}
-
-const prefToggle = document.querySelector('#pref-toggle');
-const prefPop = document.querySelector('#pref-pop');
-const prefCount = document.querySelector('#pref-count');
-
-function setPrefsOpen(open) {
-  prefPop.hidden = !open;
-  prefToggle.setAttribute('aria-expanded', String(open));
-}
-prefToggle.addEventListener('click', () => setPrefsOpen(prefPop.hidden));
-// A click anywhere else closes it, so the panel never sits over the scene.
-document.addEventListener('click', event => {
-  if (!prefPop.hidden && !event.target.closest('.pref-holder')) setPrefsOpen(false);
-});
-document.addEventListener('keydown', event => {
-  if (event.key === 'Escape' && !prefPop.hidden) { setPrefsOpen(false); prefToggle.focus(); }
-});
-
-function renderPrefChips() {
-  prefCount.textContent = prefState.size ? String(prefState.size) : 'none';
-  prefToggle.title = prefState.size
-    ? `${prefState.size} preference${prefState.size > 1 ? 's' : ''} narrowing the results`
-    : 'No preferences set — showing every property that fits budget and size';
-  const host = document.querySelector('#pref-chips');
-  host.innerHTML = [...prefState.entries()].map(([key, value]) => {
-    const def = filterDefinitions.find(f => f.key === key) || { label: key, unit: '', measure: '' };
-    return `<span class="pref-chip" title="${escapeHtml(def.measure || '')}">
-      ${escapeHtml(def.label)}
-      <input type="number" min="1" value="${escapeHtml(String(value))}" data-pref="${escapeHtml(key)}"
-        aria-label="${escapeHtml(def.label)} value">
-      <span>${escapeHtml(String(def.unit || '').replace(' (straight line)', ' straight-line'))}</span>
-      <button type="button" data-remove="${escapeHtml(key)}" title="Remove">×</button>
-    </span>`;
-  }).join('');
-  host.querySelectorAll('input[data-pref]').forEach(el => el.addEventListener('change', () => {
-    const number = Number(el.value);
-    if (Number.isFinite(number) && number > 0) prefState.set(el.dataset.pref, number);
-    else { el.value = prefState.get(el.dataset.pref); }
-  }));
-  host.querySelectorAll('button[data-remove]').forEach(el => el.addEventListener('click', () => {
-    prefState.delete(el.dataset.remove);
-    renderPrefChips();
-  }));
-}
-
-document.querySelector('#pref-add').addEventListener('change', event => {
-  const key = event.target.value;
-  event.target.value = '';
-  if (key) setPreference(key, PREF_DEFAULTS[key] ?? 1);
-});
-
 /* Verdicts for one property, explained. */
 function filterEvaluationBlock(candidate) {
   const evaluation = candidate.filter_evaluation;
@@ -1980,8 +1881,6 @@ async function search(event) {
   renderLoading();
   const params = new URLSearchParams(new FormData(form));
   params.set('limit', '4');
-  for (const [key, value] of prefState) params.set(key, String(value));
-  if (prefState.size) params.set('unknown_policy', document.querySelector('#pref-policy').value);
   try {
     const response = await fetch(`/api/recommendations?${params}`);
     const data = await response.json();
@@ -1999,24 +1898,6 @@ async function search(event) {
     searchButton.disabled = false;
   }
 }
-
-document.querySelector('#loadfile-btn').addEventListener('click', () => artifactInput.click());
-
-artifactInput.addEventListener('change', async () => {
-  const file = artifactInput.files[0];
-  if (!file) return;
-  try {
-    const parsed = JSON.parse(await file.text());
-    const data = parsed.result || parsed;   // accept a raw result or a CLI enrichment artifact
-    if (data.schema_version !== 'rental-buddy-result-1.0') throw new Error('Not a Rental Buddy result file');
-    renderResult(data, ` Loaded from file "${file.name}".`);
-  } catch (error) {
-    statusLine.textContent = 'Could not load that file.';
-    renderError(error.message);
-  } finally {
-    artifactInput.value = '';
-  }
-});
 
 form.addEventListener('submit', search);
 
@@ -2177,6 +2058,7 @@ const BRIEF_LABELS = {
   workplace: 'Workplace',
   maximum_commute_minutes: 'Max commute',
   district: 'District',
+  area: 'Area',
 };
 const BRIEF_UNITS = {
   monthly_budget: v => money(v),
@@ -2185,6 +2067,7 @@ const BRIEF_UNITS = {
   workplace: v => String(v),
   maximum_commute_minutes: v => `${v} min`,
   district: v => `D${v}`,
+  area: v => String(v),
 };
 
 const briefChips = document.querySelector('#brief-chips');
@@ -2281,7 +2164,10 @@ if (!SpeechRecognitionApi) {
       'This browser has no speech recognition. Use the fields below, or open the page in Chrome, Edge or Safari.';
   });
 } else {
-  micButton.addEventListener('click', () => (listening ? recognition.stop() : startListening()));
+  micButton.addEventListener('click', () => {
+    if (voiceHeldOpen) stopVoice('You turned the microphone off.');
+    else { voiceHeldOpen = true; startListening(); }
+  });
 }
 
 // What actually went wrong, in the words of the thing that failed.
@@ -2292,6 +2178,23 @@ const SPEECH_ERRORS = {
   'network': 'The browser could not reach its speech service, so nothing was heard. Use the fields below.',
   'no-speech': 'No speech was heard. Press the microphone and speak, or use the fields below.',
 };
+
+let voiceHeldOpen = false;
+
+function updateMicAffordance() {
+  micButton.classList.toggle('held', voiceHeldOpen);
+  micButton.setAttribute('aria-pressed', String(voiceHeldOpen));
+}
+
+function stopVoice(reason) {
+  voiceHeldOpen = false;
+  updateMicAffordance();
+  try { if (recognition) recognition.abort(); } catch { /* already gone */ }
+  if (reason) statusLine.textContent = `${reason} ${describeCriteria()}`;
+}
+
+// Leaving the page mid-conversation should not leave the microphone open.
+window.addEventListener('pagehide', () => stopVoice(''));
 
 function startListening() {
   recognition = new SpeechRecognitionApi();
@@ -2324,6 +2227,7 @@ function startListening() {
 
   recognition.onstart = () => {
     setListening(true);
+    updateMicAffordance();
     restartQuietTimer();
     showHeard('<span class="hint">Listening… take your time, pauses are fine.</span>');
     statusLine.textContent = 'Listening. Say budget, size, bedrooms, workplace, commute and district — pauses are fine, it waits for you to finish.';
@@ -2348,23 +2252,31 @@ function startListening() {
     failure = SPEECH_ERRORS[event.error] || `Speech recognition failed (${event.error}). Use the fields below.`;
   };
 
-  recognition.onend = () => {
+  recognition.onend = async () => {
     clearTimeout(silenceTimer);
     clearTimeout(sessionCap);
     setListening(false);
     const said = finalText.trim();
+
     if (failure) {
+      // A real fault ends the session: retrying a refused microphone forever
+      // would just spin.
       showHeard(`<span class="failed">${escapeHtml(failure)}</span>`);
+      voiceHeldOpen = false;
+      updateMicAffordance();
       statusLine.textContent = failure;
       return;
     }
-    if (!said) {
-      showHeard(`<span class="failed">Nothing was heard. Press the microphone and speak, or use the fields below.</span>`);
+    if (said) {
+      showHeard(`<span class="said">${escapeHtml(said)}</span>${HEARD_SOURCE}`);
+      await handleUtterance(said);
+    } else if (!voiceHeldOpen) {
+      showHeard('<span class="failed">Nothing was heard. Press the microphone and speak, or use the fields below.</span>');
       statusLine.textContent = 'Nothing was heard, so no field was changed.';
-      return;
     }
-    showHeard(`<span class="said">${escapeHtml(said)}</span>${HEARD_SOURCE}`);
-    handleUtterance(said);
+
+    // Still switched on: reopen the window and keep the conversation going.
+    if (voiceHeldOpen) setTimeout(() => { if (voiceHeldOpen) startListening(); }, 250);
   };
 
   try {
@@ -2427,6 +2339,7 @@ const SLOT_RULES = {
     : (Number.isFinite(+v) && +v >= 1 && +v <= 4 ? Math.round(+v) : null)),
   maximum_commute_minutes: v => (Number.isFinite(+v) && +v >= 5 && +v <= 180 ? Math.round(+v) : null),
   workplace: v => (typeof v === 'string' && v.trim() && v.trim().length <= 60 ? v.trim() : null),
+  area: v => (typeof v === 'string' && v.trim().length >= 3 && v.trim().length <= 40 ? v.trim() : null),
   district: v => {
     const n = parseInt(String(v).replace(/\D/g, ''), 10);
     return Number.isFinite(n) && n >= 1 && n <= 28 ? String(n).padStart(2, '0') : null;
@@ -2450,6 +2363,7 @@ const NOSANA_PROMPT =
   '  maximum_commute_minutes (integer)\n' +
   '  workplace (string)\n' +
   '  district (integer 1-28, Singapore postal district)\n' +
+  '  area (string, a Singapore place or neighbourhood such as Tampines, one-north, Bukit Timah)\n' +
   '  intent ("search" to find properties, or "show_amenity" to display something near the current property)\n' +
   '  amenity (one of: schools, transit, mrt, shops, food) when intent is show_amenity\n' +
   'Never invent a value the user did not say. No prose, no markdown.';
@@ -2609,31 +2523,91 @@ async function handleUtterance(transcript) {
   }
   awaitingSlot = null;
 
-  const missing = missingSlots();
   const heard = Object.keys(read.fields).length;
-  if (missing.length) {
-    statusLine.textContent =
-      `Nosana read ${heard} field${heard === 1 ? '' : 's'} in ${elapsed} ms. Still needed: ` +
-      missing.map(k => (BRIEF_LABELS[k] || k).toLowerCase()).join(', ') + '.';
-    askForSlot(missing[0]);
+  if (!heard) {
+    statusLine.textContent = `Nothing in that changed the search. ${describeCriteria()}`;
     return;
   }
 
-  const districtNote = voiceSlots.district ? `, district ${voiceSlots.district}` : '';
-  statusLine.textContent = `All four fields collected in ${elapsed} ms${districtNote}. Searching…`;
-  say('Got everything. Searching now.');
-  search();
+  // An area is a place, so move there first; the search follows.
+  if (read.fields.area) await flyToArea(read.fields.area);
+
+  const missing = missingSlots();
+  statusLine.textContent =
+    `Nosana read ${heard} field${heard === 1 ? '' : 's'} in ${elapsed} ms. ${describeCriteria()}` +
+    (missing.length ? ` Still open: ${missing.map(k => (BRIEF_LABELS[k] || k).toLowerCase()).join(', ')}.` : '');
+  await search();
+}
+
+/* What the shortlist is currently built from, so a running conversation always
+   says what it is narrowing by rather than leaving it implied. */
+function describeCriteria() {
+  const said = Object.entries(voiceSlots)
+    .filter(([, value]) => value !== '' && value !== undefined)
+    .map(([key, value]) => `${(BRIEF_LABELS[key] || key).toLowerCase()} ${BRIEF_UNITS[key] ? BRIEF_UNITS[key](value) : value}`);
+  return said.length ? `Narrowing by ${said.join(', ')}.` : 'No criteria set yet.';
+}
+
+/* Resolving an area is a local lookup, so the camera can start moving before the
+   search returns. An area the snapshot cannot place is said aloud, not guessed. */
+async function flyToArea(name) {
+  try {
+    const response = await fetch('/api/area?name=' + encodeURIComponent(name));
+    const found = await response.json();
+    if (found.status !== 'verified') {
+      const sentence = `I could not place ${name} on the map, so the search is not restricted to it.`;
+      statusLine.textContent = sentence;
+      say(sentence);
+      return;
+    }
+    if (viewer && sceneReady) {
+      const centre = Cesium.Cartesian3.fromDegrees(found.longitude, found.latitude, 0);
+      camera().flyToBoundingSphere(new Cesium.BoundingSphere(centre, 2200), {
+        duration: 1.6,
+        offset: new Cesium.HeadingPitchRange(camera().heading, Cesium.Math.toRadians(-45), 7000),
+      });
+    }
+    say(`Moving to ${name}.`);
+  } catch {
+    statusLine.textContent = `Could not look up ${name}. The search is not restricted to it.`;
+  }
 }
 
 /* ---------- flight controls ---------- */
 
 window.addEventListener('resize', () => { if (viewer) { viewer.resize(); redraw(); } });
 
-/* ---------- telemetry ---------- */
+/* The console window grows and shrinks as the brief strip opens, so the bottom
+   HUD is told how tall it is rather than guessing a clearance that would either
+   overlap the window or float above nothing. */
+const deckEl = document.querySelector('.deck');
+if (deckEl && window.ResizeObserver) {
+  new ResizeObserver(([entry]) => {
+    document.documentElement.style.setProperty(
+      '--deck-h', `${Math.round(entry.contentRect.height)}px`);
+  }).observe(deckEl);
+}
+
+/* ---------- telemetry ----------
+   Singapore time, because everything on screen is Singapore: the rents, the
+   commutes and the buildings. Asked for by zone rather than by a fixed +8 so
+   the readout is right from any machine, and it falls back to the viewer's own
+   clock only if the zone is unavailable. */
+const singaporeClock = (() => {
+  try {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Singapore', hour12: false,
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+    });
+  } catch { return null; }
+})();
+
 function clock() {
-  const d = new Date();
-  document.querySelector('#tele-clock').textContent =
-    `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}Z`;
+  const now = new Date();
+  const time = singaporeClock
+    ? `${singaporeClock.format(now)} SGT`
+    : `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} LOCAL`;
+  document.querySelector('#tele-clock').textContent = time;
 }
 setInterval(clock, 1000);
 clock();
@@ -2669,7 +2643,6 @@ renderContacts();
 renderDossier();
 renderPlotNote();
 renderLayerToggles();
-loadFilterDefinitions();
 
 buildScene().then(() => {
   if (viewer) wirePicking();

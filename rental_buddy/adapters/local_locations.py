@@ -92,3 +92,63 @@ def lookup_project(normalized_project: str, path: Path | None = None) -> dict[st
         # When the snapshot resolved this project, not when we read it back.
         checked_at=best["checked_at"],
     )
+
+
+# --- area lookup ---------------------------------------------------------------
+#
+# "Somewhere around Tampines" needs a point to measure from. The packaged address
+# snapshot already holds 10,846 geocoded Singapore addresses, so an area centre is
+# derived from the addresses whose road or building name carries that word. This
+# needs no network, which matters because the sandbox has no route to a geocoder.
+#
+# An area we cannot resolve is reported unresolved; it is never guessed at, and a
+# search is never silently run against the wrong part of the island.
+
+_AREA_TABLE = "building_addresses"
+MIN_AREA_MATCHES = 3
+
+
+def area_centre(name: str, path: Path | None = None) -> dict[str, Any]:
+    """Resolve an area name to a centre point from the packaged address snapshot."""
+    text = " ".join(str(name or "").split()).strip()
+    if len(text) < 3:
+        return unresolved(PROVIDER, "area_name_too_short", query=text)
+
+    database = path or locations_db_path()
+    if not database.exists():
+        return unresolved(PROVIDER, "snapshot_unavailable", query=text)
+
+    like = f"%{text.upper()}%"
+    try:
+        connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+    except sqlite3.Error:
+        return unresolved(PROVIDER, "snapshot_unreadable", query=text)
+    try:
+        connection.row_factory = sqlite3.Row
+        row = connection.execute(
+            f"SELECT COUNT(*) AS matches, AVG(latitude) AS lat, AVG(longitude) AS lon"
+            f" FROM {_AREA_TABLE}"
+            f" WHERE UPPER(road_name) LIKE ? OR UPPER(building) LIKE ?",
+            (like, like),
+        ).fetchone()
+    except sqlite3.Error:
+        return unresolved(PROVIDER, "snapshot_query_failed", query=text)
+    finally:
+        connection.close()
+
+    matches = int(row["matches"] or 0)
+    if matches < MIN_AREA_MATCHES:
+        # One or two hits is a coincidence in a street name, not an area.
+        return unresolved(PROVIDER, "area_not_in_snapshot", query=text, matches=matches)
+    if row["lat"] is None or row["lon"] is None:
+        return unresolved(PROVIDER, "area_without_coordinates", query=text)
+
+    return verified(
+        PROVIDER,
+        f"{database.name}#{_AREA_TABLE}",
+        {"area": text, "address_matches": matches,
+         "method": "mean position of snapshot addresses whose road or building name contains the area"},
+        latitude=float(row["lat"]),
+        longitude=float(row["lon"]),
+        query=text,
+    )
