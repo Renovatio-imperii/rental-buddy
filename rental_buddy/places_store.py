@@ -258,6 +258,10 @@ def amenities_for_project(
             "status": "verified",
             "latitude": location["latitude"],
             "longitude": location["longitude"],
+            "street_address": ", ".join(filter(None, [
+                str((location.get("payload") or {}).get("source_street") or "").strip(),
+                "Singapore",
+            ])),
             "provider": location.get("provider"),
             "source": location.get("source"),
             "checked_at": location.get("checked_at"),

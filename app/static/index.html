@@ -161,6 +161,7 @@
       font-family:var(--font-mono); font-size:10px; letter-spacing:1.3px; line-height:2; text-transform:uppercase; }
     .dossier h2 { margin:0; font-size:17px; font-weight:680; line-height:1.25; overflow-wrap:anywhere; }
     .dossier .sub { margin:6px 0 0; font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.1px; color:var(--text-secondary); text-transform:uppercase; }
+    .dossier-address { margin:5px 0 0; font-size:11.5px; line-height:1.35; color:var(--text-secondary); }
     .dossier-section { margin-top:13px; }
     .dossier-section-head { display:flex; align-items:center; gap:8px; margin:0 0 7px; }
     .dossier-section-head span { font-family:var(--font-mono); font-size:8px; letter-spacing:1.2px; color:var(--accent); }
@@ -177,7 +178,10 @@
     .layer .lh { display:flex; align-items:center; gap:7px; margin-bottom:5px; }
     .layer .tag { font-family:var(--font-mono); font-size:8.5px; font-weight:700; letter-spacing:1.1px; text-transform:uppercase; padding:2px 6px; border-radius:4px; }
     .layer .lt { font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-secondary); }
-    .layer .prov { display:block; margin-top:6px; font-family:var(--font-mono); font-size:8.8px; line-height:1.55; color:var(--text-dim); word-break:break-word; }
+    .source-details { margin-top:6px; }
+    .source-details summary { cursor:pointer; font-family:var(--font-mono); font-size:8px; letter-spacing:.7px;
+      color:var(--text-dim); text-transform:uppercase; }
+    .layer .prov { display:block; margin-top:5px; font-family:var(--font-mono); font-size:8.8px; line-height:1.55; color:var(--text-dim); word-break:break-word; }
     .l-verified { border-left-color:var(--ok); } .l-verified .tag { background:rgba(56,224,139,.16); color:var(--ok); }
     .l-pending { border-left-color:var(--text-dim); } .l-pending .tag { background:rgba(255,255,255,.08); color:var(--text-secondary); }
     .l-unresolved { border-left-color:var(--bad); } .l-unresolved .tag { background:rgba(255,95,86,.16); color:var(--bad); }
@@ -187,6 +191,23 @@
     .chip { font-family:var(--font-mono); font-size:9px; letter-spacing:.5px; padding:3px 7px; border-radius:999px;
       background:rgba(255,255,255,.05); border:1px solid var(--glass-border); color:var(--text-secondary);
       max-width:100%; overflow-wrap:anywhere; }
+    .amenity-groups { display:grid; gap:7px; }
+    .amenity-group { border:1px solid var(--glass-border); border-left:3px solid var(--group-colour);
+      border-radius:8px; padding:8px; background:rgba(255,255,255,.018); }
+    .amenity-group-head { display:flex; align-items:center; justify-content:space-between; gap:9px; margin-bottom:7px; }
+    .amenity-group-head b { font-family:var(--font-mono); font-size:9.5px; letter-spacing:1px;
+      color:var(--group-colour); text-transform:uppercase; }
+    .amenity-group-head span { min-width:22px; padding:2px 6px; border-radius:999px; text-align:center;
+      font-family:var(--font-mono); font-size:8px; color:var(--group-colour); border:1px solid var(--group-border); }
+    .amenity-group .chips { margin-top:0; }
+    .amenity-group .chip { border-color:var(--group-border); background:var(--group-bg); }
+    .amenity-group .chip-click:hover, .amenity-group .chip-click:focus-visible { outline:none;
+      color:var(--group-colour); border-color:var(--group-colour); }
+    .amenity-empty { font-family:var(--font-mono); font-size:8.8px; line-height:1.45; color:var(--text-dim); }
+    .amenity-bus { --group-colour:#38e08b; --group-border:rgba(56,224,139,.25); --group-bg:rgba(56,224,139,.055); }
+    .amenity-mrt { --group-colour:#c58cff; --group-border:rgba(197,140,255,.26); --group-bg:rgba(197,140,255,.055); }
+    .amenity-grocery { --group-colour:#ffd166; --group-border:rgba(255,209,102,.26); --group-bg:rgba(255,209,102,.055); }
+    .amenity-school { --group-colour:#7aa7ff; --group-border:rgba(122,167,255,.26); --group-bg:rgba(122,167,255,.055); }
     .restaurant-list { display:grid; gap:5px; margin-top:7px; }
     .restaurant-row { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:baseline;
       padding:5px 7px; border-radius:6px; background:rgba(255,143,163,.055); border:1px solid rgba(255,143,163,.14); }
@@ -1231,7 +1252,7 @@ function layer(kind, tagText, title, body, prov) {
   return `<div class="layer l-${kind}">
     <div class="lh"><span class="tag">${escapeHtml(tagText)}</span><span class="lt">${escapeHtml(title)}</span></div>
     <div>${body}</div>
-    ${prov ? `<span class="prov">${escapeHtml(prov)}</span>` : ''}
+    ${prov ? `<details class="source-details"><summary>Source details</summary><span class="prov">${escapeHtml(prov)}</span></details>` : ''}
   </div>`;
 }
 
@@ -1271,14 +1292,15 @@ function commuteLayer(candidate) {
       `${cm.provider || 'routing provider'}${checkedAt(cm.checked_at)} · duration only, no route geometry returned`);
   }
   if (cm.status === 'unresolved') {
-    return layer('unresolved', 'unresolved', 'Commute',
-      `Route check${escapeHtml(wp)} failed (${escapeHtml(cm.reason || 'unknown reason')}). Not treated as a pass or a fail.`,
+    return layer('pending', 'not available', 'Commute',
+      `A public-transport time${escapeHtml(wp)} is not available in this preview.`,
       `${cm.provider || 'routing provider'}${checkedAt(cm.checked_at)}`);
   }
   if (cm.status === 'not_requested') {
     return layer('pending', 'not requested', 'Commute', 'No workplace given, so no route was checked.');
   }
-  return layer('pending', 'pending', 'Commute', 'Not yet checked against a real routing provider.');
+  return layer('pending', 'route required', 'Commute',
+    `A real public-transport route${escapeHtml(wp)} has not been returned yet. No travel time is estimated from distance alone.`);
 }
 
 function workplaceLayer() {
@@ -1320,6 +1342,17 @@ function amenityChip(label, layerKey, item) {
     title="${escapeHtml(title)}">${body}</button>`;
 }
 
+function amenityGroup(key, label, layerKey, items) {
+  const sourced = items || [];
+  const contents = sourced.length
+    ? `<div class="chips">${sourced.map(item => amenityChip(label, layerKey, item)).join('')}</div>`
+    : `<div class="amenity-empty">No sourced ${escapeHtml(label.toLowerCase())} locations in this search radius yet.</div>`;
+  return `<section class="amenity-group amenity-${escapeHtml(key)}">
+    <div class="amenity-group-head"><b>${escapeHtml(label)}</b><span>${sourced.length}</span></div>
+    ${contents}
+  </section>`;
+}
+
 function focusAmenity(layerKey, name, latitude, longitude, distance) {
   const same = focusedAmenity && focusedAmenity.name === name && focusedAmenity.layerKey === layerKey;
   focusedAmenity = same ? null : { layerKey, name, latitude, longitude, distance };
@@ -1350,13 +1383,12 @@ document.addEventListener('click', event => {
 function nearbyLayer(candidate) {
   const n = candidate.nearby || {};
   if (n.status === 'verified') {
-    const chips = [];
-    for (const [key, label] of [['mrt_stations','MRT'],['bus_stops','Bus'],['groceries','Grocery'],['schools','School']]) {
-      for (const item of (n[key] || [])) {
-        chips.push(amenityChip(label, key, item));
-      }
-    }
-    const body = chips.length ? `<div class="chips">${chips.join('')}</div>` : 'No amenities found in the search radius.';
+    const body = `<div class="amenity-groups">
+      ${amenityGroup('bus', 'Bus stops', 'bus_stops', n.bus_stops)}
+      ${amenityGroup('mrt', 'MRT stations', 'mrt_stations', n.mrt_stations)}
+      ${amenityGroup('grocery', 'Groceries', 'groceries', n.groceries)}
+      ${amenityGroup('school', 'Schools', 'schools', n.schools)}
+    </div>`;
     const busProvenance = n.bus_stops_provider ? ` · bus stops: ${n.bus_stops_provider} (official codes)` : '';
     return layer('verified', 'verified', 'Nearby', body,
       `${n.provider || 'map provider'}${busProvenance}${checkedAt(n.checked_at)} · *straight-line distance, not travel time`);
@@ -1485,11 +1517,13 @@ function renderDossier() {
   }
   const candidate = state.candidates[i];
   const rent = candidate.rental_evidence, unit = candidate.unit_profile;
+  const visibleWarnings = (candidate.warnings || []).filter(warning => warning !== 'POSSIBLE_LAYOUT_JUMP');
   document.querySelector('#dossier-id').textContent = tagOf(i);
 
   dossierEl.innerHTML = `<div class="dossier">
     <h2>${escapeHtml(candidate.building)}</h2>
     <p class="sub" title="Blend of evidence confidence, recency, evidence count, value, and budget safety — not building quality">District ${escapeHtml(candidate.district || '—')} · ${escapeHtml(String(candidate.recommendation_score))}/100 evidence score</p>
+    ${(candidate.location || {}).street_address ? `<p class="dossier-address">${escapeHtml(candidate.location.street_address)}</p>` : ''}
     <div class="readout">
       <div><b>${money(rent.fair_rent_expected)}</b><span>expected historical rent</span></div>
       <div><b>${escapeHtml(String(unit.size_sqft))} sqft</b><span>${escapeHtml(String(unit.bedrooms))} bedroom</span></div>
@@ -1498,18 +1532,18 @@ function renderDossier() {
       <div><b>${escapeHtml(String(rent.evidence_count))}</b><span>signed-rent records</span></div>
       <div><b>${escapeHtml(rent.latest_contract_month || 'unresolved')}</b><span>latest evidence</span></div>
     </div>
-    ${dossierSection('01', 'Rental evidence',
+    ${dossierSection('01', 'Why it fits',
+      `<ul class="reasons">${(candidate.reasons || []).map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>` +
+      (visibleWarnings.length ? `<div class="warnbox">Check: ${visibleWarnings.map(escapeHtml).join(' · ')}</div>` : ''))}
+    ${dossierSection('02', 'Rental evidence',
       layer('verified', 'historical', 'Fair rent',
         `${money(rent.fair_rent_low)}–${money(rent.fair_rent_high)} from signed-rent underwriting. Not a live listing price.`,
         'packaged URA signed-rent evidence') +
-      filterEvaluationBlock(candidate) + availabilityLayer(candidate))}
-    ${dossierSection('02', 'Map and commute',
-      locationLayer(candidate) + workplaceLayer() + commuteLayer(candidate))}
-    ${dossierSection('03', 'What is nearby',
+      filterEvaluationBlock(candidate))}
+    ${dossierSection('03', 'Map and commute',
+      workplaceLayer() + commuteLayer(candidate))}
+    ${dossierSection('04', 'What is nearby',
       nearbyLayer(candidate) + restaurantsLayer(candidate))}
-    ${dossierSection('04', 'Why it fits',
-      `<ul class="reasons">${(candidate.reasons || []).map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>` +
-      ((candidate.warnings || []).length ? `<div class="warnbox">Check: ${candidate.warnings.map(escapeHtml).join(' · ')}</div>` : ''))}
   </div>`;
 }
 
@@ -1554,6 +1588,10 @@ function renderPlotNote() {
 function deriveWorkplace(data) {
   for (const candidate of data.candidates || []) {
     const cm = candidate.commute || {};
+    const place = cm.workplace_location || {};
+    if (Number.isFinite(place.longitude) && Number.isFinite(place.latitude)) {
+      return { longitude: place.longitude, latitude: place.latitude, label: place.label || cm.workplace || 'workplace' };
+    }
     if (cm.status !== 'verified' || !cm.source) continue;
     const m = String(cm.source).match(/\/([-\d.]+),([-\d.]+);([-\d.]+),([-\d.]+)/);
     if (!m) continue;
@@ -1563,6 +1601,51 @@ function deriveWorkplace(data) {
     }
   }
   return null;
+}
+
+let commuteLoad = null;
+
+async function hydrateCommutes(candidates = state.candidates.slice()) {
+  const workplace = String(document.querySelector('[name="workplace"]')?.value || '').trim();
+  if (!workplace || !candidates.length || commuteLoad) return commuteLoad;
+  const params = new URLSearchParams({ workplace });
+  for (const candidate of candidates) params.append('project', candidate.normalized_building || candidate.building);
+  commuteLoad = (async () => {
+    try {
+      const response = await fetch(`/api/commutes?${params}`);
+      const data = await response.json();
+      if (!response.ok || data.status !== 'verified') throw new Error(data.reason || `Commute lookup failed (HTTP ${response.status})`);
+      const byProject = new Map((data.commutes || []).map(item => [String(item.project).toUpperCase(), item]));
+      for (const candidate of candidates) {
+        const key = String(candidate.normalized_building || candidate.building).toUpperCase();
+        const route = byProject.get(key);
+        if (!route) continue;
+        if (route.status !== 'verified') {
+          candidate.commute = { ...(candidate.commute || {}), status:'unresolved', reason:route.reason,
+            provider:route.provider, workplace };
+          continue;
+        }
+        const maximum = Number(candidate.commute?.maximum_minutes);
+        candidate.commute = {
+          ...(candidate.commute || {}), status:'verified', minutes:route.duration_minutes,
+          mode:route.mode || 'public_transport', provider:route.provider, source:route.source, checked_at:route.checked_at,
+          workplace, within_limit:Number.isFinite(maximum) ? route.duration_minutes <= maximum : null,
+          workplace_location:data.workplace,
+        };
+      }
+      state.workplace = data.workplace || deriveWorkplace({ candidates });
+    } catch (error) {
+      for (const candidate of candidates) {
+        if ((candidate.commute || {}).status === 'verified') continue;
+        candidate.commute = { ...(candidate.commute || {}), status:'unresolved',
+          reason:'routing_provider_unavailable', provider:'onemap_routing', workplace };
+      }
+    } finally {
+      commuteLoad = null;
+      renderContacts(); renderDossier(); syncScene(false);
+    }
+  })();
+  return commuteLoad;
 }
 
 /* ---------- on-demand restaurant discovery ---------- */
@@ -1595,6 +1678,8 @@ async function ensureAmenities(index) {
       // geocode can still be placed on the map.
       if ((candidate.location || {}).status !== 'verified' && (data.location || {}).status === 'verified') {
         candidate.location = data.location;
+      } else if ((data.location || {}).status === 'verified' && data.location.street_address) {
+        candidate.location = { ...(candidate.location || {}), street_address:data.location.street_address };
       }
     } catch (error) {
       candidate.nearby = { status:'unresolved', provider:'packaged_snapshots',
@@ -1691,14 +1776,15 @@ function renderResult(data, sourceNote) {
 
   const e = data.summary.enrichment;
   const enriched = e ? ` Enrichment: commute verified ${e.commute_verified}, amenities ${e.nearby_verified} of ${state.candidates.length}.` : '';
-  statusLine.textContent = `${data.summary.matched_projects_before_limit} buildings fit the historical budget-and-size screen; showing the strongest evidence profiles.${enriched}${sourceNote || ''} Availability: ${data.summary.availability_truth}`;
+  statusLine.textContent = `${data.summary.matched_projects_before_limit} buildings fit the historical budget-and-size screen; showing the strongest evidence profiles.${enriched}${sourceNote || ''}`;
 
   renderContacts();
   renderDossier();
   renderPlotNote();
   renderLayerToggles();
   syncScene(true);
-  void hydrateAmenities().then(hydrateRestaurants);
+  void hydrateAmenities().then(() => { renderDossier(); return hydrateRestaurants(); });
+  void hydrateCommutes();
 }
 
 function renderLoading() {

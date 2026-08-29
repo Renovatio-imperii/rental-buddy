@@ -124,9 +124,57 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("VIEW ON MAP", self.html)
         self.assertIn("Position recovered from the verified routing request", self.html)
 
+    def test_building_header_uses_address_instead_of_position_card(self) -> None:
+        rendered = self.html.split('dossierEl.innerHTML = `<div class="dossier">', 1)[1]
+        rendered = rendered.split("</div>`;", 1)[0]
+        self.assertIn("dossier-address", rendered)
+        self.assertNotIn("locationLayer(candidate)", rendered)
+
+    def test_demo_commutes_are_real_and_honestly_labelled(self) -> None:
+        self.assertIn("function hydrateCommutes", self.html)
+        self.assertIn("/api/commutes?", self.html)
+        self.assertIn("mode:route.mode || 'public_transport'", self.html)
+        self.assertIn("provider:route.provider", self.html)
+        self.assertIn("workplace_location:data.workplace", self.html)
+
+    def test_failed_commute_is_neutral_not_red(self) -> None:
+        unresolved_branch = self.html.split("if (cm.status === 'unresolved')", 1)[1].split("if (cm.status === 'not_requested')", 1)[0]
+        self.assertIn("layer('pending', 'not available'", unresolved_branch)
+        self.assertNotIn("layer('unresolved'", unresolved_branch)
+
+    def test_internal_layout_warning_is_not_customer_facing(self) -> None:
+        self.assertIn("warning !== 'POSSIBLE_LAYOUT_JUMP'", self.html)
+        self.assertIn("visibleWarnings.length", self.html)
+
     def test_dossier_has_a_clear_information_hierarchy(self) -> None:
         for heading in ("Rental evidence", "Map and commute", "What is nearby", "Why it fits"):
             self.assertIn(heading, self.html)
+        rendered = self.html.split('dossierEl.innerHTML = `<div class="dossier">', 1)[1]
+        self.assertLess(rendered.index("Why it fits"), rendered.index("Rental evidence"))
+
+    def test_nearby_amenities_have_distinct_visual_categories(self) -> None:
+        self.assertIn("function amenityGroup", self.html)
+        for css_class, heading in (
+            ("amenity-bus", "Bus stops"),
+            ("amenity-mrt", "MRT stations"),
+            ("amenity-grocery", "Groceries"),
+            ("amenity-school", "Schools"),
+        ):
+            self.assertIn(css_class, self.html)
+            self.assertIn(heading, self.html)
+        self.assertIn("No sourced ${escapeHtml(label.toLowerCase())} locations", self.html)
+
+    def test_dossier_hides_unrequested_availability_block(self) -> None:
+        rendered = self.html.split('dossierEl.innerHTML = `<div class="dossier">', 1)[1]
+        self.assertNotIn("availabilityLayer(candidate)", rendered.split("</div>`;", 1)[0])
+
+    def test_long_provenance_is_collapsed_but_preserved(self) -> None:
+        self.assertIn('class="source-details"', self.html)
+        self.assertIn("<summary>Source details</summary>", self.html)
+
+    def test_commute_never_estimates_time_from_distance(self) -> None:
+        self.assertIn("A real public-transport route", self.html)
+        self.assertIn("No travel time is estimated from distance alone", self.html)
 
     def test_mobile_breakpoints_present(self) -> None:
         self.assertIn("@media (max-width:900px)", self.html)

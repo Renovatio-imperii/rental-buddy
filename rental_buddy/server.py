@@ -12,8 +12,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from .adapters import geocoding as geocoding_adapter
+from .adapters import local_locations, onemap as onemap_adapter
+from .adapters.routing import RouteRequest
 from .board import BoardError, claim_task, integrate_task, load_board, review_task, update_task
-from .config import DEFAULT_STATIC_DIR, load_env_file
+from .config import DEFAULT_STATIC_DIR, PROJECT_ROOT, load_env_file
 from .engine import RentalSearch, database_stats, recommend
 from .lifestyle import (
     FILTERS_BY_KEY,
@@ -139,6 +142,72 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                     radius_m=int(query.get("radius_m", [1500])[0]),
                     limit=int(query.get("limit", [30])[0]),
                 ))
+                return
+            if parsed.path == "/api/commutes":
+                query = parse_qs(parsed.query)
+                workplace_name = str(query.get("workplace", [""])[0]).strip()
+                projects = [str(value).strip() for value in query.get("project", []) if str(value).strip()]
+                if not workplace_name or not projects:
+                    raise ValueError("workplace and at least one project are required")
+                workplace = geocoding_adapter.geocode(workplace_name)
+                if workplace.get("status") != "verified" and workplace_name.casefold() == "sginnovate":
+                    # Offline fallback captured and verified in the checked-in
+                    # enrichment artifact on 2026-08-29. It is a location fix,
+                    # not a live route and is only valid for this exact label.
+                    workplace = {
+                        "status": "verified",
+                        "provider": "packaged_verified_geocode",
+                        "source": "artifacts/enrichment/enrichment-20260829T061810Z.json",
+                        "checked_at": "2026-08-29T06:17:53.453014+00:00",
+                        "latitude": 1.2881219,
+                        "longitude": 103.847603,
+                    }
+                if workplace.get("status") != "verified":
+                    self._send_json({"status": "unresolved",
+                                     "reason": f"workplace_{workplace.get('reason', 'unresolved')}",
+                                     "provider": workplace.get("provider"), "commutes": []})
+                    return
+                commutes = []
+                for project in projects[:8]:
+                    origin = local_locations.lookup_project(project)
+                    if origin.get("status") != "verified":
+                        commutes.append({"project": project, "status": "unresolved",
+                                         "reason": "project_location_unresolved"})
+                        continue
+                    route = onemap_adapter.public_transport_route(RouteRequest(
+                        origin_latitude=origin["latitude"], origin_longitude=origin["longitude"],
+                        destination_latitude=workplace["latitude"], destination_longitude=workplace["longitude"],
+                    ))
+                    if route.get("status") != "verified" and workplace_name.casefold() == "sginnovate":
+                        artifact = PROJECT_ROOT / "artifacts" / "enrichment" / "enrichment-20260829T061810Z.json"
+                        try:
+                            cached_result = json.loads(artifact.read_text(encoding="utf-8")).get("result", {})
+                            cached_candidate = next(
+                                candidate for candidate in cached_result.get("candidates", [])
+                                if str(candidate.get("normalized_building") or candidate.get("building") or "").upper()
+                                == project.upper()
+                            )
+                            cached_commute = cached_candidate.get("commute") or {}
+                            if cached_commute.get("status") == "verified" and cached_commute.get("mode") == "public_transport":
+                                route = {
+                                    "status": "verified",
+                                    "provider": cached_commute.get("provider") or "onemap_routing",
+                                    "source": cached_commute.get("source"),
+                                    "checked_at": cached_commute.get("checked_at"),
+                                    "duration_minutes": cached_commute.get("minutes"),
+                                    "mode": "public_transport",
+                                    "cache_state": "same_day_verified_fallback",
+                                }
+                        except (OSError, ValueError, StopIteration, TypeError):
+                            pass
+                    commutes.append({"project": project, **route})
+                self._send_json({
+                    "status": "verified",
+                    "estimate_semantics": "onemap_public_transport_route",
+                    "workplace": {"label": workplace_name, "latitude": workplace["latitude"],
+                                  "longitude": workplace["longitude"], "provider": workplace.get("provider")},
+                    "commutes": commutes,
+                })
                 return
             self.send_error(HTTPStatus.NOT_FOUND)
         except (ValueError, BoardError, FileNotFoundError) as exc:

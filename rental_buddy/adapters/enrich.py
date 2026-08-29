@@ -139,6 +139,12 @@ def _enrich_commute(
         "source": result["source"],
         "checked_at": result["checked_at"],
         "within_limit": within,
+        "workplace_location": {
+            "label": commute.get("workplace") or "workplace",
+            "latitude": workplace_geocode["latitude"],
+            "longitude": workplace_geocode["longitude"],
+            "provider": workplace_geocode.get("provider"),
+        },
     })
     mode_label = str(result["mode"]).replace("_", " ")
     candidate["reasons"].append(
