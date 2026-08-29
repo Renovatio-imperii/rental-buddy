@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Rental Buddy — Project Board</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07110f;
+      --surface: #0d1b18;
+      --surface-2: #132521;
+      --line: #24413a;
+      --text: #f2f7f5;
+      --muted: #9eb3ad;
+      --mint: #55e6a5;
+      --cyan: #75d9ee;
+      --amber: #ffca70;
+      --rose: #ff8f9c;
+      --violet: #b9a7ff;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      background:
+        radial-gradient(circle at 12% -10%, rgba(85, 230, 165, .14), transparent 28rem),
+        radial-gradient(circle at 92% 0%, rgba(117, 217, 238, .09), transparent 26rem),
+        var(--bg);
+      color: var(--text);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    button, input, select { font: inherit; }
+    button, select, input {
+      color: var(--text);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+    button { cursor: pointer; padding: .65rem .85rem; }
+    button:hover { border-color: var(--mint); }
+
+    .shell { width: min(1480px, calc(100% - 32px)); margin: 0 auto; padding: 28px 0 56px; }
+    .topbar { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+    .eyebrow { color: var(--mint); font-size: .75rem; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: .35rem 0 .45rem; font-size: clamp(2rem, 5vw, 4.5rem); line-height: .94; letter-spacing: -.055em; }
+    .mission { max-width: 760px; margin: 0; color: var(--muted); line-height: 1.55; }
+    .live { display: flex; align-items: center; gap: .55rem; color: var(--muted); white-space: nowrap; }
+    .live-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--mint); box-shadow: 0 0 18px var(--mint); }
+
+    .metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; margin: 28px 0; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+    .metric { background: rgba(13, 27, 24, .96); padding: 18px; min-height: 112px; }
+    .metric-label { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .08em; }
+    .metric-value { margin-top: 12px; font-size: 1.75rem; letter-spacing: -.04em; }
+    .metric-note { margin-top: 6px; color: var(--muted); font-size: .8rem; }
+
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 26px 0 18px; }
+    .toolbar input { min-width: 250px; flex: 1 1 300px; padding: .7rem .8rem; }
+    .toolbar select { padding: .7rem 2rem .7rem .8rem; }
+    .toolbar .spacer { flex: 1; }
+    .updated { color: var(--muted); font-size: .8rem; }
+
+    .section-head { display: flex; justify-content: space-between; gap: 16px; align-items: end; margin: 34px 0 14px; }
+    .section-head h2 { margin: 0; font-size: 1.2rem; letter-spacing: -.02em; }
+    .section-head p { margin: 0; color: var(--muted); font-size: .85rem; }
+
+    .people { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    .person { border: 1px solid var(--line); background: rgba(13, 27, 24, .9); border-radius: 14px; padding: 16px; }
+    .person-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .person-name { font-size: 1.1rem; }
+    .person-id { color: var(--muted); font-size: .8rem; }
+    .person-task { margin-top: 14px; color: var(--cyan); font-size: .9rem; }
+    .person-focus { margin-top: 7px; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+    .chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 8px; color: var(--muted); font-size: .72rem; }
+
+    .board { display: grid; grid-template-columns: repeat(4, minmax(245px, 1fr)); gap: 12px; align-items: start; }
+    .lane { background: rgba(13, 27, 24, .62); border: 1px solid var(--line); border-radius: 14px; min-height: 240px; overflow: hidden; }
+    .lane-head { display: flex; justify-content: space-between; padding: 13px 14px; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .09em; }
+    .lane-list { display: grid; gap: 10px; padding: 10px; }
+    .task { text-align: left; width: 100%; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+    .task:hover { transform: translateY(-1px); }
+    .task-title { font-weight: 600; line-height: 1.35; }
+    .task-head { display: flex; align-items: baseline; gap: 9px; }
+    .code { flex: 0 0 auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem;
+      font-weight: 700; letter-spacing: .06em; color: var(--accent, #6ee7b7); background: rgba(110,231,183,.12);
+      border: 1px solid rgba(110,231,183,.3); border-radius: 6px; padding: 2px 6px; }
+    .slug { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; cursor: pointer;
+      border-bottom: 1px dashed currentColor; }
+    .slug:hover { color: var(--accent, #6ee7b7); }
+    .task-focus { margin-top: 8px; color: var(--muted); font-size: .75rem; line-height: 1.4; }
+    .task-meta { display: flex; justify-content: space-between; gap: 12px; margin-top: 12px; color: var(--muted); font-size: .75rem; }
+    .task-owner { color: var(--cyan); }
+    .task-tags { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+    .risk { color: var(--amber); font-size: .68rem; }
+
+    .detail { margin-top: 16px; border: 1px solid var(--line); border-radius: 16px; background: rgba(13, 27, 24, .95); overflow: hidden; }
+    .detail-empty { padding: 24px; color: var(--muted); }
+    .detail-body { padding: 20px; }
+    .detail-grid { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 20px; }
+    .detail h3 { margin: 0 0 8px; font-size: 1.2rem; }
+    .detail h4 { margin: 0 0 8px; color: var(--muted); font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; }
+    .detail p, .detail li { color: var(--muted); line-height: 1.5; font-size: .87rem; }
+    .detail ul { margin: 0; padding-left: 18px; }
+    .paths code { display: block; margin: 5px 0; color: var(--cyan); overflow-wrap: anywhere; }
+
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .panel { border: 1px solid var(--line); border-radius: 14px; background: rgba(13, 27, 24, .8); padding: 16px; }
+    .integration, .event { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .integration:last-child, .event:last-child { border-bottom: 0; }
+    .row-top { display: flex; justify-content: space-between; gap: 12px; }
+    .status { text-transform: uppercase; letter-spacing: .08em; font-size: .68rem; color: var(--mint); }
+    .status.proposed, .status.backlog { color: var(--violet); }
+    .status.planned, .status.ready { color: var(--amber); }
+    .status.in_progress { color: var(--cyan); }
+    .status.integrated { color: var(--mint); }
+    .small { color: var(--muted); font-size: .78rem; line-height: 1.45; }
+
+    dialog { width: min(960px, calc(100% - 28px)); max-height: 82vh; border: 1px solid var(--line); border-radius: 16px; color: var(--text); background: var(--surface); padding: 0; }
+    dialog::backdrop { background: rgba(0,0,0,.72); }
+    .dialog-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+    pre { margin: 0; padding: 18px; overflow: auto; color: #c6f7df; font-size: .78rem; line-height: 1.5; }
+    .error { margin-top: 20px; padding: 16px; border: 1px solid var(--rose); color: var(--rose); border-radius: 12px; }
+
+    @media (max-width: 1050px) {
+      .metrics { grid-template-columns: repeat(3, 1fr); }
+      .board { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .detail-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 680px) {
+      .shell { width: min(100% - 20px, 1480px); padding-top: 18px; }
+      .topbar { flex-direction: column; }
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .board, .two-col, .detail-grid { grid-template-columns: 1fr; }
+      .toolbar .spacer { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">Daytona coordinator</div>
+        <h1 id="projectName">Rental Buddy</h1>
+        <p class="mission" id="mission">Loading the shared project plan…</p>
+      </div>
+      <div class="live"><span class="live-dot"></span><span id="coordinatorStatus">Connecting</span></div>
+    </header>
+
+    <section class="metrics" id="metrics" aria-label="Project summary"></section>
+
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search tasks, owners, risks, or paths" aria-label="Search tasks">
+      <select id="ownerFilter" aria-label="Filter by owner"><option value="all">All owners</option></select>
+      <button id="refresh" type="button">Refresh board</button>
+      <button id="rawJson" type="button">View JSON</button>
+      <span class="spacer"></span>
+      <span class="updated" id="updated"></span>
+    </div>
+
+    <div id="error" class="error" role="alert" hidden></div>
+
+    <div class="section-head"><h2>People and ownership</h2><p>One active task per participant</p></div>
+    <section class="people" id="people"></section>
+
+    <div class="section-head"><h2>Delivery board</h2><p>Select a task for scope, paths, gates, and dependencies</p></div>
+    <section class="board" id="board"></section>
+    <section class="detail" id="detail" aria-live="polite"><div class="detail-empty">Select a task to inspect its contract.</div></section>
+
+    <div class="section-head"><h2>Execution context</h2><p>Sponsor lanes and recent coordinator events</p></div>
+    <section class="two-col">
+      <div class="panel"><div id="integrations"></div></div>
+      <div class="panel"><div id="events"></div></div>
+    </section>
+  </main>
+
+  <dialog id="jsonDialog">
+    <div class="dialog-head"><strong>Live project.board.json</strong><button id="closeJson" type="button">Close</button></div>
+    <pre id="jsonOutput"></pre>
+  </dialog>
+
+  <script>
+    const BOARD_URL = "http://localhost:8000/api/board";
+    const lanes = [
+      { key: "ready", label: "Ready" },
+      { key: "in_progress", label: "In progress" },
+      { key: "review", label: "Review / passing" },
+      { key: "done", label: "Integrated / backlog" }
+    ];
+    let boardData = null;
+    let selectedTaskId = null;
+
+    const esc = value => String(value ?? "").replace(/[&<>\"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;","'":"&#039;"}[ch]));
+    const participantName = id => boardData?.participants.find(p => p.id === id)?.display_name || "Unassigned";
+    const focusTitles = {
+      "task-demo-sponsor-story": "Address & POI Data Foundation",
+      "task-location-enrichment": "God's Eye Live Map & Mobility"
+    };
+    const taskTitle = task => focusTitles[task.id] || task.title;
+    // Board order is append-only, so a task keeps its number for the whole event.
+    const taskCode = task => `T${(boardData?.tasks.findIndex(t => t.id === task.id) ?? -1) + 1}`;
+    const focusSummary = task => {
+      const summary = task?.latest_result?.summary || "";
+      const firstSentence = summary.match(/^.*?[.!?](?:\s|$)/)?.[0] || summary;
+      return firstSentence.length > 190 ? `${firstSentence.slice(0, 187)}…` : firstSentence;
+    };
+    const laneFor = status => status === "ready" ? "ready" : ["claimed", "in_progress"].includes(status) ? "in_progress" : ["passing", "review", "blocked"].includes(status) ? "review" : "done";
+    const formatTime = value => value ? new Intl.DateTimeFormat(undefined, {hour:"2-digit", minute:"2-digit", month:"short", day:"numeric"}).format(new Date(value)) : "—";
+
+    async function loadBoard() {
+      const error = document.getElementById("error");
+      error.hidden = true;
+      try {
+        const response = await fetch(BOARD_URL, { cache: "no-store" });
+        if (!response.ok) throw new Error(`Board request failed (${response.status})`);
+        boardData = await response.json();
+        render();
+      } catch (err) {
+        error.textContent = `${err.message}. Confirm both localhost:8000 and this dashboard tunnel are running.`;
+        error.hidden = false;
+      }
+    }
+
+    function render() {
+      document.getElementById("projectName").textContent = boardData.project.name;
+      document.getElementById("mission").textContent = boardData.project.mission;
+      document.getElementById("coordinatorStatus").textContent = `${boardData.coordinator.status} · revision ${boardData.revision}`;
+      document.getElementById("updated").textContent = `Updated ${formatTime(boardData.updated_at)} · freeze ${formatTime(boardData.project.demo_freeze_at)}`;
+      renderMetrics(); renderPeople(); renderOwnerFilter(); renderTasks(); renderIntegrations(); renderEvents();
+      document.getElementById("jsonOutput").textContent = JSON.stringify(boardData, null, 2);
+    }
+
+    function renderMetrics() {
+      const tasks = boardData.tasks;
+      const passingGates = tasks.flatMap(t => t.gates || []).filter(g => g.status === "passing").length;
+      const totalGates = tasks.flatMap(t => t.gates || []).length;
+      const values = [
+        ["Board revision", boardData.revision, boardData.project.phase],
+        ["Active work", tasks.filter(t => ["claimed", "in_progress"].includes(t.status)).length, `${tasks.filter(t => t.status === "ready").length} ready`],
+        ["Integrated", tasks.filter(t => t.status === "integrated").length, `${tasks.length} total tasks`],
+        ["Gates passing", `${passingGates}/${totalGates}`, "Required evidence checks"],
+        ["Team online", boardData.participants.filter(p => p.status === "online").length, `${boardData.participants.length} registered`]
+      ];
+      document.getElementById("metrics").innerHTML = values.map(([label,value,note]) => `<div class="metric"><div class="metric-label">${esc(label)}</div><div class="metric-value">${esc(value)}</div><div class="metric-note">${esc(note)}</div></div>`).join("");
+    }
+
+    function renderPeople() {
+      document.getElementById("people").innerHTML = boardData.participants.map(person => {
+        const active = boardData.tasks.find(t => t.id === person.active_task_id);
+        return `<article class="person"><div class="person-top"><div><div class="person-name">${esc(person.display_name)}</div><div class="person-id">${esc(person.id)}</div></div><span class="status ${esc(person.status)}">${esc(person.status)}</span></div><div class="person-task">${active ? esc(taskTitle(active)) : "No active task"}</div>${active && focusSummary(active) ? `<div class="person-focus">${esc(focusSummary(active))}</div>` : ""}<div class="chips">${person.capabilities.map(c => `<span class="chip">${esc(c)}</span>`).join("")}</div></article>`;
+      }).join("");
+    }
+
+    function renderOwnerFilter() {
+      const select = document.getElementById("ownerFilter");
+      const current = select.value;
+      select.innerHTML = `<option value="all">All owners</option><option value="unassigned">Unassigned</option>` + boardData.participants.map(p => `<option value="${esc(p.id)}">${esc(p.display_name)}</option>`).join("");
+      if ([...select.options].some(o => o.value === current)) select.value = current;
+    }
+
+    function filteredTasks() {
+      const query = document.getElementById("search").value.trim().toLowerCase();
+      const owner = document.getElementById("ownerFilter").value;
+      return boardData.tasks.filter(task => {
+        const haystack = [taskCode(task), taskCode(task).slice(1), task.id, task.title, task.why, task.status, task.owner_participant_id, ...(task.risk_tags || []), ...(task.scope?.write_paths || [])].join(" ").toLowerCase();
+        const ownerMatch = owner === "all" || (owner === "unassigned" ? !task.owner_participant_id : task.owner_participant_id === owner);
+        return ownerMatch && (!query || haystack.includes(query));
+      });
+    }
+
+    function renderTasks() {
+      const tasks = filteredTasks();
+      document.getElementById("board").innerHTML = lanes.map(lane => {
+        const items = tasks.filter(t => laneFor(t.status) === lane.key);
+        return `<section class="lane"><div class="lane-head"><span>${lane.label}</span><span>${items.length}</span></div><div class="lane-list">${items.map(taskCard).join("") || `<div class="small">No matching tasks</div>`}</div></section>`;
+      }).join("");
+      document.querySelectorAll("[data-task-id]").forEach(button => button.addEventListener("click", () => selectTask(button.dataset.taskId)));
+      if (selectedTaskId && boardData.tasks.some(t => t.id === selectedTaskId)) selectTask(selectedTaskId);
+    }
+
+    function taskCard(task) {
+      return `<button class="task" type="button" data-task-id="${esc(task.id)}"><div class="task-head"><span class="code">${esc(taskCode(task))}</span><span class="task-title">${esc(taskTitle(task))}</span></div>${focusSummary(task) ? `<div class="task-focus">${esc(focusSummary(task))}</div>` : ""}<div class="task-tags">${(task.risk_tags || []).map(tag => `<span class="risk">#${esc(tag)}</span>`).join("")}</div><div class="task-meta"><span class="task-owner">${esc(participantName(task.owner_participant_id))}</span><span>P${esc(task.priority)}</span></div></button>`;
+    }
+
+    function selectTask(id) {
+      selectedTaskId = id;
+      const task = boardData.tasks.find(t => t.id === id);
+      if (!task) return;
+      const gates = (task.gates || []).map(g => `<li>${esc(g.name)} — <span class="status ${esc(g.status)}">${esc(g.status)}</span></li>`).join("");
+      const criteria = (task.acceptance_criteria || []).map(item => `<li>${esc(item)}</li>`).join("");
+      const paths = (task.scope?.write_paths || []).map(path => `<code>${esc(path)}</code>`).join("");
+      document.getElementById("detail").innerHTML = `<div class="detail-body"><div class="detail-grid"><div><h3>${esc(taskTitle(task))}</h3><p>${esc(task.why)}</p><div class="small">Task <span class="code">${esc(taskCode(task))}</span> · <span class="slug" data-copy="${esc(task.id)}" title="Copy the task id for the claim API">${esc(task.id)}</span> · Owner: ${esc(participantName(task.owner_participant_id))} · Status: ${esc(task.status)} · Priority: ${esc(task.priority)}</div></div><div><h4>Acceptance criteria</h4><ul>${criteria}</ul></div><div><h4>Evidence gates</h4><ul>${gates || "<li>No gates</li>"}</ul></div><div class="paths"><h4>Allowed write paths</h4>${paths || "<span class='small'>None declared</span>"}</div><div><h4>Dependencies</h4><p>${(task.dependencies || []).map(esc).join(", ") || "None"}</p></div><div><h4>Current focus</h4><p>${esc(task.latest_result?.summary || "No result reported yet.")}</p></div></div></div>`;
+    }
+
+    function copySlug(event) {
+      const el = event.target.closest(".slug");
+      if (!el) return;
+      navigator.clipboard?.writeText(el.dataset.copy).then(() => {
+        const original = el.textContent;
+        el.textContent = "copied";
+        setTimeout(() => { el.textContent = original; }, 900);
+      }).catch(() => {});
+    }
+    document.getElementById("detail").addEventListener("click", copySlug);
+
+    function renderIntegrations() {
+      document.getElementById("integrations").innerHTML = `<h3>Sponsor integrations</h3>` + boardData.sponsor_integrations.map(item => `<div class="integration"><div class="row-top"><strong>${esc(item.sponsor)}</strong><span class="status ${esc(item.status)}">${esc(item.status)}</span></div><div class="small">${esc(item.purpose)}</div></div>`).join("");
+    }
+
+    function renderEvents() {
+      const events = [...boardData.recent_events].reverse();
+      document.getElementById("events").innerHTML = `<h3>Recent events</h3>` + events.map(event => `<div class="event"><div class="row-top"><strong>${esc(event.type.replaceAll("_", " "))}</strong><span class="small">r${esc(event.revision)}</span></div><div class="small">${esc(event.participant_id)} · ${esc(event.task_id)} · ${formatTime(event.occurred_at)}</div></div>`).join("");
+    }
+
+    document.getElementById("search").addEventListener("input", renderTasks);
+    document.getElementById("ownerFilter").addEventListener("change", renderTasks);
+    document.getElementById("refresh").addEventListener("click", loadBoard);
+    document.getElementById("rawJson").addEventListener("click", () => document.getElementById("jsonDialog").showModal());
+    document.getElementById("closeJson").addEventListener("click", () => document.getElementById("jsonDialog").close());
+    loadBoard();
+    setInterval(loadBoard, 30000);
+  </script>
+</body>
+</html>
