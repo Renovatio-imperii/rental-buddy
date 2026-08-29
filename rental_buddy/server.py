@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 from .board import BoardError, claim_task, integrate_task, load_board, review_task, update_task
 from .config import DEFAULT_STATIC_DIR
 from .engine import RentalSearch, database_stats, recommend
+from .restaurant_store import discover_for_project
 
 
 class RentalBuddyHandler(BaseHTTPRequestHandler):
@@ -75,6 +76,17 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                 )
                 self._send_json(recommend(search))
                 return
+            if parsed.path == "/api/restaurants":
+                query = parse_qs(parsed.query)
+                project = str(query.get("project", [""])[0]).strip()
+                if not project:
+                    raise ValueError("project is required")
+                self._send_json(discover_for_project(
+                    project,
+                    radius_m=int(query.get("radius_m", [1500])[0]),
+                    limit=int(query.get("limit", [30])[0]),
+                ))
+                return
             self.send_error(HTTPStatus.NOT_FOUND)
         except (ValueError, BoardError, FileNotFoundError) as exc:
             self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
@@ -131,7 +143,7 @@ def main() -> None:
     args = parser.parse_args()
     server = ThreadingHTTPServer((args.host, args.port), RentalBuddyHandler)
     print(f"Rental Buddy listening on http://{args.host}:{args.port}")
-    print("Health: /api/health | Recommendations: /api/recommendations | Board: /api/board")
+    print("Health: /api/health | Recommendations: /api/recommendations | Restaurants: /api/restaurants | Board: /api/board")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

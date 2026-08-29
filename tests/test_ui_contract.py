@@ -68,6 +68,23 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("UNPLOTTABLE (NO COORDS)", self.html)
         self.assertIn("POSITIONS, NOT ROUTES", self.html)
 
+    def test_restaurants_are_discovered_and_plotted_from_real_coordinates(self) -> None:
+        self.assertIn("function drawRestaurants", self.html)
+        self.assertIn("function ensureRestaurants", self.html)
+        self.assertIn("function hydrateRestaurants", self.html)
+        self.assertIn("/api/restaurants?", self.html)
+        self.assertIn("Number.isFinite(item.latitude) && Number.isFinite(item.longitude)", self.html)
+        self.assertIn("state.tracked", self.html)
+        self.assertIn("restaurantLoads", self.html)
+
+    def test_restaurant_truth_and_provenance_are_labelled(self) -> None:
+        lowered = self.html.lower()
+        self.assertIn("not a quality ranking", lowered)
+        self.assertIn("straight-line distance, not walking time", lowered)
+        self.assertIn("no pins were invented", lowered)
+        self.assertIn("cached result shown because refresh failed", lowered)
+        self.assertNotIn("best restaurants", lowered)
+
     def test_mobile_breakpoints_present(self) -> None:
         self.assertIn("@media (max-width:900px)", self.html)
         self.assertIn("@media (max-width:560px)", self.html)

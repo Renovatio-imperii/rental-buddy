@@ -11,6 +11,7 @@ DEFAULT_RENT_DB = PROJECT_ROOT / "data" / "runtime" / "rental_intelligence.db"
 DEFAULT_BUILDINGS_DB = PROJECT_ROOT / "data" / "runtime" / "building_profiles_seed.db"
 DEFAULT_BOARD_PATH = PROJECT_ROOT / "harness" / "state" / "project.board.json"
 DEFAULT_STATIC_DIR = PROJECT_ROOT / "app" / "static"
+DEFAULT_RESTAURANT_CACHE_DB = PROJECT_ROOT / "artifacts" / "runtime" / "restaurant_cache.db"
 
 
 def env_path(name: str, default: Path) -> Path:
@@ -29,3 +30,6 @@ def buildings_db_path() -> Path:
 def board_path() -> Path:
     return env_path("RENTAL_BUDDY_BOARD_PATH", DEFAULT_BOARD_PATH)
 
+
+def restaurant_cache_path() -> Path:
+    return env_path("RENTAL_BUDDY_RESTAURANT_CACHE_DB", DEFAULT_RESTAURANT_CACHE_DB)

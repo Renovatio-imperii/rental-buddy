@@ -142,6 +142,11 @@
     .chip { font-family:var(--font-mono); font-size:9px; letter-spacing:.5px; padding:3px 7px; border-radius:999px;
       background:rgba(255,255,255,.05); border:1px solid var(--glass-border); color:var(--text-secondary);
       max-width:100%; overflow-wrap:anywhere; }
+    .restaurant-list { display:grid; gap:5px; margin-top:7px; }
+    .restaurant-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:baseline;
+      padding:5px 7px; border-radius:6px; background:rgba(255,180,84,.055); border:1px solid rgba(255,180,84,.12); }
+    .restaurant-row b { min-width:0; overflow-wrap:anywhere; font-size:11.5px; }
+    .restaurant-row span { white-space:nowrap; font-family:var(--font-mono); font-size:8.8px; color:var(--warn); }
     .reasons { margin:10px 0 0; padding-left:16px; font-size:12.2px; line-height:1.6; color:var(--text-secondary); }
     .reasons li { margin-bottom:4px; }
     .warnbox { margin-top:9px; padding:8px 10px; border-radius:8px; background:rgba(255,180,84,.09);
@@ -249,6 +254,7 @@
       <div><span class="k">CURSOR</span> <span id="hud-cursor">—</span></div>
       <div><span class="k">SCALE</span> <span id="hud-scale">—</span></div>
       <div><span class="k">TRANSIT</span> <span id="hud-transit">—</span></div>
+      <div><span class="k">FOOD</span> <span id="hud-restaurants">—</span></div>
     </div>
     <div class="hud-corner hud-br">
       <div><span class="k">TRACK</span> <span id="hud-track">NONE</span></div>
@@ -305,7 +311,9 @@ const canvas = document.querySelector('#plot');
 const ctx = canvas.getContext('2d');
 
 const state = { candidates: [], workplace: null, tracked: null };
+const restaurantLoads = new Map();
 let basemap = { status: 'idle', tiles: [], z: 0 };
+let basemapRequest = 0;
 let view = null;   // {minX,minY,spanX,spanY,w,h} in Web Mercator unit space
 
 /* ---------- helpers ---------- */
@@ -335,10 +343,25 @@ function fixes() {
                  Number.isFinite(p.loc.latitude) && Number.isFinite(p.loc.longitude));
 }
 
+function restaurantPoints(c) {
+  const r = c.restaurants || {};
+  if (r.status !== 'verified') return [];
+  return (r.items || []).filter(item =>
+    Number.isFinite(item.latitude) && Number.isFinite(item.longitude));
+}
+
 /* ---------- viewport ---------- */
 function computeView() {
-  const pts = fixes().map(p => [p.loc.longitude, p.loc.latitude]);
-  if (state.workplace) pts.push([state.workplace.longitude, state.workplace.latitude]);
+  let pts = fixes().map(p => [p.loc.longitude, p.loc.latitude]);
+  const tracked = state.tracked === null ? null : fixes().find(p => p.i === state.tracked);
+  const food = tracked ? restaurantPoints(tracked.c) : [];
+  if (tracked && food.length) {
+    // Once food is sourced, focus the map on this apartment's local walkable area.
+    pts = [[tracked.loc.longitude, tracked.loc.latitude],
+      ...food.map(item => [item.longitude, item.latitude])];
+  } else if (state.workplace) {
+    pts.push([state.workplace.longitude, state.workplace.latitude]);
+  }
   if (!pts.length) { view = null; return; }
 
   const xs = pts.map(p => mercX(p[0])), ys = pts.map(p => mercY(p[1]));
@@ -380,6 +403,7 @@ const toPx = (lon, lat) => view
    UNAVAILABLE and the plot falls back to a graticule: an unavailable layer is
    labelled, never replaced with invented geography. */
 function loadBasemap() {
+  const request = ++basemapRequest;
   if (!view) { basemap = { status: 'idle', tiles: [], z: 0 }; paintBasemapHud(); return; }
 
   const ideal = Math.log2((canvas.clientWidth / 256) / view.spanX);
@@ -404,12 +428,14 @@ function loadBasemap() {
     const img = new Image();
     pending++;
     img.onload = () => {
+      if (request !== basemapRequest) return;
       ok++; tiles.push({ img, x, y });
       document.querySelector('#attrib').hidden = false;
       if (--pending === 0) { basemap.status = 'live'; paintBasemapHud(); }
       draw();
     };
     img.onerror = () => {
+      if (request !== basemapRequest) return;
       if (--pending === 0) { basemap.status = ok ? 'partial' : 'unavailable'; paintBasemapHud(); draw(); }
     };
     img.src = `https://tile.openstreetmap.org/${z}/${((x % n) + n) % n}/${y}.png`;
@@ -445,6 +471,7 @@ function draw() {
   drawTiles(w, h);
   drawGraticule(w, h, false);
   drawLinks();
+  drawRestaurants();
   drawTransit(w, h);
   drawWorkplace();
   drawContacts();
@@ -516,6 +543,48 @@ function renderTransitHud() {
   if (mrt.length) parts.push(`◆ ${mrt.length} MRT (OSM)`);
   if (skipped) parts.push(`${skipped} UNPLOTTABLE (NO COORDS)`);
   el.textContent = parts.join(' · ') + ' · POSITIONS, NOT ROUTES';
+}
+
+/* ---------- restaurant layer ----------
+   Restaurants are fetched on demand for arbitrary search results. Only the
+   tracked apartment's sourced coordinates are plotted; no venue is guessed. */
+function drawRestaurants() {
+  if (state.tracked === null) return;
+  const candidate = state.candidates[state.tracked];
+  if (!candidate) return;
+  const points = restaurantPoints(candidate);
+  ctx.save();
+  ctx.font = '8px ui-monospace,monospace';
+  points.forEach((item, index) => {
+    const [x, y] = toPx(item.longitude, item.latitude);
+    ctx.beginPath();
+    ctx.arc(x, y, index < 3 ? 4 : 3, 0, Math.PI * 2);
+    ctx.fillStyle = index < 3 ? '#ffb454' : 'rgba(255,180,84,.78)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(5,5,10,.9)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    if (index < 3) {
+      ctx.fillStyle = 'rgba(255,180,84,.95)';
+      ctx.fillText(String(item.name).toUpperCase().slice(0, 22), x + 6, y + 3);
+    }
+  });
+  ctx.restore();
+}
+
+function renderRestaurantHud() {
+  const el = document.querySelector('#hud-restaurants');
+  const candidate = state.tracked === null ? null : state.candidates[state.tracked];
+  if (!candidate) { el.textContent = '—'; return; }
+  const r = candidate.restaurants || {};
+  if (r.status === 'loading') { el.textContent = 'ACQUIRING…'; return; }
+  if (r.status === 'verified') {
+    const source = r.provider === 'foursquare_places' ? 'FOURSQUARE' : 'OSM';
+    el.textContent = `● ${restaurantPoints(candidate).length} (${source}) · ${String(r.cache_state || 'LIVE').toUpperCase()}`;
+    return;
+  }
+  if (r.status === 'unresolved') { el.textContent = 'UNRESOLVED'; return; }
+  el.textContent = 'PENDING';
 }
 
 function drawTiles(w, h) {
@@ -732,6 +801,36 @@ function nearbyLayer(c) {
   return layer('pending', 'pending', 'Nearby', 'Bus, MRT, grocery, and school data not yet retrieved from a real source.');
 }
 
+function restaurantsLayer(c) {
+  const r = c.restaurants || {};
+  if (r.status === 'verified') {
+    const rows = (r.items || []).slice(0, 10).map(item => {
+      const rating = Number.isFinite(item.rating) ? ` · ${item.rating.toFixed(1)} provider rating` : '';
+      return `<div class="restaurant-row"><b>${escapeHtml(item.name)}</b>` +
+        `<span>${escapeHtml(String(item.straight_line_distance_m))}m*${escapeHtml(rating)}</span></div>`;
+    }).join('');
+    const more = (r.items || []).length > 10 ? `<div class="prov">+${(r.items || []).length - 10} more pins on the map</div>` : '';
+    const ranking = r.ranking_semantics === 'provider_rating'
+      ? 'ranked by the provider rating'
+      : 'nearest named food places; not a quality ranking';
+    const stale = r.cache_state === 'stale' ? ' · cached result shown because refresh failed' : '';
+    return layer('verified', `${(r.items || []).length} sourced`, 'Restaurants',
+      rows ? `<div class="restaurant-list">${rows}</div>${more}` : 'No named food places found in the search radius.',
+      `${r.attribution || r.provider || 'places provider'}${checkedAt(r.checked_at)} · ${ranking} · *straight-line distance, not walking time${stale}`);
+  }
+  if (r.status === 'loading') {
+    return layer('pending', 'acquiring', 'Restaurants',
+      'Looking up up to 30 sourced food places around this apartment.');
+  }
+  if (r.status === 'unresolved') {
+    return layer('unresolved', 'unresolved', 'Restaurants',
+      `Restaurant lookup failed (${escapeHtml(r.reason || 'provider unavailable')}). No pins were invented.`,
+      `${r.provider || 'restaurant provider'}${checkedAt(r.checked_at)}`);
+  }
+  return layer('pending', 'pending', 'Restaurants',
+    'Restaurant discovery starts automatically from this apartment’s verified address.');
+}
+
 function availabilityLayer(c) {
   const a = c.availability || {};
   if (a.status === 'verified') {
@@ -756,7 +855,7 @@ function pips(c) {
   const cm = c.commute || {};
   const commutePip = cm.status === 'verified' ? (cm.within_limit === false ? 'warn' : 'ok') : grade(cm.status);
   const locPip = grade((c.location || {}).status);
-  return [locPip, commutePip, grade((c.nearby || {}).status), grade((c.availability || {}).status)]
+  return [locPip, commutePip, grade((c.nearby || {}).status), grade((c.restaurants || {}).status), grade((c.availability || {}).status)]
     .map(k => `<div class="pip ${k}"></div>`).join('');
 }
 
@@ -781,7 +880,7 @@ function renderContacts() {
       <p class="contact-name">${escapeHtml(c.building)}</p>
       <p class="contact-sub">D${escapeHtml(c.district || '—')} · ${escapeHtml(String(c.unit_profile.size_sqft))} sqft · ${escapeHtml(String(c.unit_profile.bedrooms))}br · ${money(c.rental_evidence.fair_rent_expected)}</p>
       <p class="contact-sub">${sub}</p>
-      <div class="contact-bar" title="position · commute · nearby · availability">${pips(c)}</div>
+      <div class="contact-bar" title="position · commute · nearby · restaurants · availability">${pips(c)}</div>
     </button>`;
   }).join('');
 
@@ -818,6 +917,7 @@ function renderDossier() {
     ${locationLayer(candidate)}
     ${commuteLayer(candidate)}
     ${nearbyLayer(candidate)}
+    ${restaurantsLayer(candidate)}
     ${availabilityLayer(candidate)}
     <ul class="reasons">${(candidate.reasons || []).map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
     ${(candidate.warnings || []).length ? `<div class="warnbox">Check: ${candidate.warnings.map(escapeHtml).join(' · ')}</div>` : ''}
@@ -827,10 +927,14 @@ function renderDossier() {
 function track(i) {
   state.tracked = (state.tracked === i) ? null : i;
   document.querySelector('#hud-track').textContent = state.tracked === null ? 'NONE' : tagOf(state.tracked);
+  computeView();
   renderContacts();
   renderDossier();
   renderTransitHud();
+  renderRestaurantHud();
   draw();
+  loadBasemap();
+  if (state.tracked !== null) void ensureRestaurants(state.tracked);
 }
 
 /* ---------- plot state note ---------- */
@@ -871,12 +975,79 @@ function deriveWorkplace(data) {
   return null;
 }
 
+/* ---------- on-demand restaurant discovery ---------- */
+async function ensureRestaurants(i) {
+  const candidate = state.candidates[i];
+  if (!candidate) return;
+  const existing = candidate.restaurants || {};
+  if (existing.status === 'verified' || existing.status === 'unresolved') return;
+  if (restaurantLoads.has(candidate)) return restaurantLoads.get(candidate);
+
+  const location = candidate.location || {};
+  if (location.status !== 'verified') {
+    candidate.restaurants = { status:'unresolved', provider:'restaurant_discovery',
+      reason:'project_location_unresolved', items:[] };
+    if (state.candidates[state.tracked] === candidate) {
+      renderDossier(); renderRestaurantHud(); draw();
+    }
+    renderContacts();
+    return;
+  }
+
+  candidate.restaurants = { status:'loading', provider:'restaurant_discovery', items:[] };
+  if (state.candidates[state.tracked] === candidate) {
+    renderDossier(); renderRestaurantHud();
+  }
+  renderContacts();
+
+  const params = new URLSearchParams({
+    project: candidate.normalized_building || candidate.building,
+    radius_m: '1500',
+    limit: '30',
+  });
+  const pending = (async () => {
+    try {
+      const response = await fetch(`/api/restaurants?${params}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Restaurant lookup failed (HTTP ${response.status})`);
+      candidate.restaurants = data.restaurants || { status:'unresolved', provider:'restaurant_discovery',
+        reason:'empty_provider_response', items:[] };
+    } catch (error) {
+      candidate.restaurants = { status:'unresolved', provider:'restaurant_discovery',
+        reason:String(error.message || error), items:[] };
+    } finally {
+      restaurantLoads.delete(candidate);
+      renderContacts();
+      if (state.candidates[state.tracked] === candidate) {
+        computeView();
+        renderDossier();
+        renderRestaurantHud();
+        draw();
+        loadBasemap();
+      }
+    }
+  })();
+  restaurantLoads.set(candidate, pending);
+  return pending;
+}
+
+async function hydrateRestaurants(candidates = state.candidates.slice()) {
+  // Sequential calls are deliberate: every result is enriched without creating
+  // a burst of parallel requests against the places provider.
+  for (const candidate of candidates) {
+    const index = state.candidates.indexOf(candidate);
+    if (index >= 0) await ensureRestaurants(index);
+  }
+}
+
 /* ---------- render pipeline ---------- */
 function renderResult(data, sourceNote) {
   state.candidates = data.candidates || [];
   state.workplace = deriveWorkplace(data);
   state.tracked = null;
   document.querySelector('#hud-track').textContent = 'NONE';
+  document.querySelector('#hud-transit').textContent = '—';
+  document.querySelector('#hud-restaurants').textContent = '—';
 
   const e = data.summary.enrichment;
   const enriched = e ? ` Enrichment: commute verified ${e.commute_verified}, amenities ${e.nearby_verified} of ${state.candidates.length}.` : '';
@@ -892,6 +1063,7 @@ function renderResult(data, sourceNote) {
   // Auto-track the strongest contact that actually has a fix.
   const first = fixes()[0];
   if (first) track(first.i);
+  void hydrateRestaurants();
 }
 
 function renderLoading() {
@@ -905,6 +1077,7 @@ function clearPlot() {
   state.tracked = null;
   document.querySelector('#hud-track').textContent = 'NONE';
   document.querySelector('#hud-transit').textContent = '—';
+  document.querySelector('#hud-restaurants').textContent = '—';
   contactsEl.innerHTML = '';
   computeView();
   renderContacts();

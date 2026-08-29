@@ -1,0 +1,36 @@
+# Restaurant discovery implementation evidence
+
+Date: 2026-08-29  
+Builder: Bryce (`participant-1`, `bryce-computer-2`)  
+Task: `task-restaurant-discovery`
+
+## Implemented
+
+- On-demand discovery for any rental search candidate with a verified project coordinate.
+- Foursquare Places as the rating-ranked provider when a server-side key is configured.
+- OpenStreetMap Overpass as a credential-free fallback, explicitly ranked by straight-line distance rather than quality.
+- A bounded SQLite cache with fresh, refreshed, stale-fallback, miss, and unresolved states.
+- A `/api/restaurants` endpoint that keeps provider credentials on the server.
+- Up to 30 restaurant pins and a sourced dossier list for the apartment currently tracked on the God's Eye map.
+- Sequential hydration of all candidates returned by a search; no demo-building preload is required.
+
+## Checks run
+
+- Full unit and contract suite: 63 tests passed.
+- JavaScript syntax check: passed.
+- Live OpenStreetMap provider check:
+  - Carissa Park Condominium: 26 named food places within 1.5 km.
+  - Changi Court: 30 named food places within 1.5 km.
+- Browser QA:
+  - Search produced four arbitrary candidates with verified address fixes.
+  - Switching from RB-01 to RB-02 changed the focused map and dossier to 30 sourced restaurant pins.
+  - OpenStreetMap attribution, cache state, straight-line-distance warning, and non-quality-ranking warning were visible.
+  - No browser console warnings or errors.
+  - Responsive check at 390 px had no horizontal overflow; map, contact roster, and dossier remained in the page flow.
+
+## Truth and failure behavior
+
+- A missing project coordinate returns `project_location_unresolved`; no provider request is made.
+- A places-provider failure remains unresolved unless a prior verified cache entry is available, in which case it is visibly marked stale.
+- OpenStreetMap results never receive invented ratings, review counts, or quality labels.
+- Only restaurants with real provider coordinates are plotted.
