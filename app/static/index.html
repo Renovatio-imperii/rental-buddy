@@ -3,275 +3,960 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Rental Buddy</title>
+  <title>Rental Buddy — God's Eye</title>
   <style>
-    :root { color-scheme: light; --ink:#16302a; --muted:#66736f; --cream:#f5f1e7; --card:#fffdf8; --green:#1f6b55; --line:#d9ddd7; --amber:#a45f09; --red:#9c3325; }
+    :root {
+      color-scheme: dark;
+      --bg-dark:#0a0a0f;
+      --glass-bg:rgba(12,12,20,.72);
+      --glass-border:rgba(255,255,255,.08);
+      --glass-border-hover:rgba(255,255,255,.15);
+      --accent:#00d4ff;
+      --accent-dim:rgba(0,212,255,.15);
+      --accent-glow:rgba(0,212,255,.4);
+      --text-primary:#e8eaed;
+      --text-secondary:rgba(232,234,237,.5);
+      --text-dim:rgba(232,234,237,.3);
+      --font-mono:'JetBrains Mono','SF Mono','Fira Code',ui-monospace,Menlo,monospace;
+      --font-sans:'Inter',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+      --ok:#38e08b;
+      --warn:#ffb454;
+      --bad:#ff5f56;
+      --hud:rgba(0,255,255,.6);
+      --panel-radius:14px;
+      --rail:340px;
+    }
     * { box-sizing:border-box; }
-    body { margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif; color:var(--ink); background:linear-gradient(145deg,#edf5ef,var(--cream) 55%,#f7e8d1); min-height:100vh; }
-    main { width:min(1120px,calc(100% - 32px)); margin:auto; padding:54px 0 80px; }
-    header { display:grid; grid-template-columns:1.4fr .8fr; gap:28px; align-items:end; margin-bottom:30px; }
-    .eyebrow { text-transform:uppercase; letter-spacing:.16em; font-size:.76rem; font-weight:800; color:var(--green); }
-    h1 { font-family:Georgia,serif; font-size:clamp(3rem,8vw,6.5rem); line-height:.88; margin:12px 0 18px; font-weight:500; }
-    .lead { font-size:1.1rem; max-width:680px; color:#3c514b; line-height:1.65; }
-    .truth { border-left:3px solid var(--green); padding:4px 0 4px 18px; color:var(--muted); line-height:1.55; }
-    form { background:rgba(255,253,248,.9); border:1px solid var(--line); border-radius:24px; padding:22px; box-shadow:0 16px 50px rgba(30,62,52,.08); display:grid; grid-template-columns:repeat(5,1fr) auto; gap:14px; align-items:end; }
-    label { display:grid; gap:7px; color:var(--muted); font-size:.78rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; }
-    input,select,button { width:100%; border-radius:12px; padding:13px 14px; font:inherit; }
-    input,select { border:1px solid #cdd5cf; background:white; color:var(--ink); }
-    button { border:0; background:var(--green); color:white; font-weight:800; cursor:pointer; min-height:47px; }
-    button:hover { background:#174f40; }
-    button:disabled { background:#9db3aa; cursor:progress; }
-    .status { min-height:30px; margin:24px 4px 8px; color:var(--muted); }
-    .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:18px; }
-    article { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:22px; box-shadow:0 10px 30px rgba(30,62,52,.06); }
-    .card-top { display:flex; justify-content:space-between; align-items:start; gap:16px; }
-    h2 { margin:0; font-family:Georgia,serif; font-size:1.7rem; font-weight:500; }
-    .score { background:#e2f1e9; color:var(--green); border-radius:999px; padding:7px 10px; font-size:.72rem; font-weight:800; white-space:nowrap; text-align:center; }
-    .score small { display:block; font-weight:650; font-size:.62rem; letter-spacing:.04em; }
-    .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:20px 0; }
-    .fact { border-top:1px solid var(--line); padding-top:12px; }
-    .fact strong { display:block; font-size:1.12rem; }
-    .fact span { color:var(--muted); font-size:.75rem; }
-    ul { padding-left:20px; color:#40544e; line-height:1.5; margin:12px 0; }
-    .warning { color:var(--amber); font-size:.8rem; }
-    footer { margin-top:30px; color:var(--muted); font-size:.84rem; line-height:1.6; }
+    html,body { height:100%; }
+    body { margin:0; background:var(--bg-dark); color:var(--text-primary); font-family:var(--font-sans); overflow:hidden; }
+    button,input,select { font:inherit; color:inherit; }
 
-    .layers { display:grid; gap:8px; margin-top:16px; }
-    .layer { border-radius:12px; padding:11px 13px; font-size:.84rem; line-height:1.5; border:1px solid var(--line); }
-    .layer .tag { display:inline-block; font-size:.68rem; font-weight:800; text-transform:uppercase; letter-spacing:.07em; border-radius:999px; padding:2px 8px; margin-right:7px; vertical-align:1px; }
-    .layer-verified { background:#eaf5ee; border-color:#c4dfcf; }
-    .layer-verified .tag { background:var(--green); color:white; }
-    .layer-pending { background:#fff4df; }
-    .layer-pending .tag { background:#e8c68f; color:#5c3a05; }
-    .layer-unresolved { background:#faeae6; border-color:#eccfc7; }
-    .layer-unresolved .tag { background:var(--red); color:white; }
-    .layer-over { background:#faeae6; border-color:#eccfc7; }
-    .layer-over .tag { background:var(--amber); color:white; }
-    .provenance { display:block; margin-top:5px; color:var(--muted); font-size:.72rem; }
-    .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:7px; }
-    .chip { background:white; border:1px solid var(--line); border-radius:999px; padding:3px 10px; font-size:.74rem; color:#40544e; }
+    /* ---------- shell ---------- */
+    .shell { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:auto 1fr auto auto;
+      height:100vh; height:100dvh; }
+    .shell > * { min-width:0; }
 
-    .toolbar { display:flex; flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between; margin-top:14px; }
-    .loadfile { color:var(--muted); font-size:.8rem; }
+    .topbar {
+      display:flex; align-items:center; gap:18px; padding:9px 16px;
+      border-bottom:1px solid var(--glass-border); background:rgba(8,8,14,.9);
+      font-family:var(--font-mono); font-size:10.5px; letter-spacing:1.3px; text-transform:uppercase;
+      white-space:nowrap; overflow-x:auto; scrollbar-width:none;
+    }
+    .topbar::-webkit-scrollbar { display:none; }
+    .brand { color:var(--accent); font-weight:700; text-shadow:0 0 8px var(--accent-glow); letter-spacing:2px; }
+    .brand b { color:var(--text-primary); font-weight:700; }
+    .tele { color:var(--text-secondary); }
+    .tele b { color:var(--text-primary); font-weight:600; }
+    .topbar .spacer { margin-left:auto; }
+    .dot { width:6px; height:6px; border-radius:50%; display:inline-block; vertical-align:1px; margin-right:5px; background:var(--text-dim); }
+    .dot.live { background:var(--ok); box-shadow:0 0 7px var(--ok); animation:pulse 2s infinite; }
+    .dot.down { background:var(--bad); box-shadow:0 0 7px var(--bad); }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+    /* ---------- stage ---------- */
+    .viewport { position:relative; overflow:hidden; min-width:0; }
+    .stage { position:absolute; inset:0; overflow:hidden; background:#05050a; }
+    #plot { position:absolute; inset:0; width:100%; height:100%; display:block; }
+
+    /* scanlines + vignette: decoration drawn over a real projection */
+    .fx { position:absolute; inset:0; pointer-events:none; z-index:3; }
+    .fx::before { content:""; position:absolute; inset:0; opacity:.5;
+      background:repeating-linear-gradient(to bottom,rgba(0,255,255,.035) 0 1px,transparent 1px 3px); }
+    .fx::after { content:""; position:absolute; inset:0;
+      background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.72) 100%); }
+
+    .hud-corner {
+      position:absolute; font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.4px;
+      text-transform:uppercase; color:var(--hud); text-shadow:0 0 4px rgba(0,255,255,.4);
+      line-height:1.7; z-index:4; pointer-events:none;
+    }
+    .hud-tl { top:12px; left:calc(var(--rail) + 28px); }
+    .hud-tr { top:12px; right:calc(var(--rail) + 28px); text-align:right; }
+    .hud-bl { bottom:12px; left:calc(var(--rail) + 28px); }
+    .hud-br { bottom:12px; right:calc(var(--rail) + 28px); text-align:right; }
+    .hud-corner .k { color:rgba(0,255,255,.38); }
+
+    /* ---------- rails ---------- */
+    .rail {
+      position:absolute; top:12px; bottom:12px; width:var(--rail);
+      background:var(--glass-bg); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+      border:1px solid var(--glass-border); border-radius:var(--panel-radius);
+      display:flex; flex-direction:column; overflow:hidden; z-index:5;
+    }
+    .rail-left { left:12px; }
+    .rail-right { right:12px; }
+    .rail-head {
+      padding:11px 13px; border-bottom:1px solid var(--glass-border);
+      font-family:var(--font-mono); font-size:10px; letter-spacing:1.6px; text-transform:uppercase;
+      color:var(--accent); display:flex; align-items:center; justify-content:space-between; gap:10px; flex:0 0 auto;
+    }
+    .rail-head .count { color:var(--text-dim); letter-spacing:1px; }
+    .rail-body { overflow-y:auto; padding:9px; display:flex; flex-direction:column; gap:8px; flex:1 1 auto; }
+    .rail-body::-webkit-scrollbar { width:7px; }
+    .rail-body::-webkit-scrollbar-thumb { background:rgba(255,255,255,.12); border-radius:4px; }
+
+    /* ---------- contact rows ---------- */
+    .contact {
+      width:100%; text-align:left; cursor:pointer; display:block;
+      background:rgba(255,255,255,.03); border:1px solid var(--glass-border);
+      border-radius:10px; padding:10px 11px; transition:border-color .15s,background .15s;
+    }
+    .contact:hover { border-color:var(--glass-border-hover); background:rgba(255,255,255,.06); }
+    .contact.tracked { border-color:var(--accent); background:var(--accent-dim); box-shadow:0 0 18px rgba(0,212,255,.14); }
+    .contact.nofix { opacity:.72; border-style:dashed; }
+    .contact-top { display:flex; align-items:baseline; justify-content:space-between; gap:9px; }
+    .contact-id { font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.3px; color:var(--accent); }
+    .contact.nofix .contact-id { color:var(--warn); }
+    .contact-score { font-family:var(--font-mono); font-size:9.5px; color:var(--text-secondary); }
+    .contact-name { margin:5px 0 0; font-size:13.5px; font-weight:650; line-height:1.3; overflow-wrap:anywhere; }
+    .contact-sub { margin:5px 0 0; font-family:var(--font-mono); font-size:9.5px; letter-spacing:.6px; color:var(--text-secondary); text-transform:uppercase; }
+    .contact-bar { display:flex; gap:4px; margin-top:8px; }
+    .pip { height:3px; flex:1; border-radius:2px; background:rgba(255,255,255,.1); }
+    .pip.ok { background:var(--ok); box-shadow:0 0 6px rgba(56,224,139,.5); }
+    .pip.warn { background:var(--warn); }
+    .pip.bad { background:var(--bad); }
+
+    /* ---------- dossier ---------- */
+    .dossier-empty { padding:26px 16px; text-align:center; color:var(--text-dim);
+      font-family:var(--font-mono); font-size:10px; letter-spacing:1.3px; line-height:2; text-transform:uppercase; }
+    .dossier h2 { margin:0; font-size:17px; font-weight:680; line-height:1.25; overflow-wrap:anywhere; }
+    .dossier .sub { margin:6px 0 0; font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.1px; color:var(--text-secondary); text-transform:uppercase; }
+    .readout { display:grid; grid-template-columns:1fr 1fr; gap:1px; margin:12px 0;
+      background:var(--glass-border); border:1px solid var(--glass-border); border-radius:9px; overflow:hidden; }
+    .readout div { background:rgba(10,10,16,.92); padding:8px 10px; }
+    .readout b { display:block; font-family:var(--font-mono); font-size:14px; font-weight:600; }
+    .readout span { display:block; margin-top:3px; font-family:var(--font-mono); font-size:8.5px; letter-spacing:.9px; color:var(--text-dim); text-transform:uppercase; }
+
+    .layer { border:1px solid var(--glass-border); border-left-width:2px; border-radius:9px;
+      padding:9px 11px; margin-bottom:7px; font-size:12.4px; line-height:1.55; background:rgba(255,255,255,.02); }
+    .layer .lh { display:flex; align-items:center; gap:7px; margin-bottom:5px; }
+    .layer .tag { font-family:var(--font-mono); font-size:8.5px; font-weight:700; letter-spacing:1.1px; text-transform:uppercase; padding:2px 6px; border-radius:4px; }
+    .layer .lt { font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-secondary); }
+    .layer .prov { display:block; margin-top:6px; font-family:var(--font-mono); font-size:8.8px; line-height:1.55; color:var(--text-dim); word-break:break-word; }
+    .l-verified { border-left-color:var(--ok); } .l-verified .tag { background:rgba(56,224,139,.16); color:var(--ok); }
+    .l-pending { border-left-color:var(--text-dim); } .l-pending .tag { background:rgba(255,255,255,.08); color:var(--text-secondary); }
+    .l-unresolved { border-left-color:var(--bad); } .l-unresolved .tag { background:rgba(255,95,86,.16); color:var(--bad); }
+    .l-over { border-left-color:var(--warn); } .l-over .tag { background:rgba(255,180,84,.16); color:var(--warn); }
+
+    .chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:7px; }
+    .chip { font-family:var(--font-mono); font-size:9px; letter-spacing:.5px; padding:3px 7px; border-radius:999px;
+      background:rgba(255,255,255,.05); border:1px solid var(--glass-border); color:var(--text-secondary);
+      max-width:100%; overflow-wrap:anywhere; }
+    .reasons { margin:10px 0 0; padding-left:16px; font-size:12.2px; line-height:1.6; color:var(--text-secondary); }
+    .reasons li { margin-bottom:4px; }
+    .warnbox { margin-top:9px; padding:8px 10px; border-radius:8px; background:rgba(255,180,84,.09);
+      border:1px solid rgba(255,180,84,.22); color:var(--warn); font-size:11.5px; line-height:1.5; }
+
+    /* ---------- console ---------- */
+    .console { border-top:1px solid var(--glass-border); background:rgba(8,8,14,.94);
+      padding:11px 14px; display:flex; gap:11px; align-items:flex-end; flex-wrap:wrap; }
+    .console label { display:grid; gap:5px; font-family:var(--font-mono); font-size:8.8px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-dim); }
+    .console input,.console select { background:rgba(255,255,255,.05); border:1px solid var(--glass-border);
+      border-radius:8px; padding:8px 10px; font-family:var(--font-mono); font-size:12.5px; min-width:0; width:112px; }
+    .console input:focus,.console select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-dim); }
+    .console input[name=workplace] { width:172px; }
+    .btn { background:var(--accent); color:#04121a; border:0; border-radius:8px; padding:9px 18px; cursor:pointer;
+      font-family:var(--font-mono); font-size:11px; font-weight:700; letter-spacing:1.3px; text-transform:uppercase;
+      min-height:36px; transition:filter .15s; }
+    .btn:hover { filter:brightness(1.12); }
+    .btn:disabled { background:rgba(255,255,255,.13); color:var(--text-dim); cursor:progress; }
+    .btn-ghost { background:transparent; border:1px solid var(--glass-border); color:var(--text-secondary); }
+    .btn-ghost:hover { border-color:var(--accent); color:var(--accent); filter:none; }
+    .console .spacer { margin-left:auto; }
     .loadfile input { display:none; }
-    .loadfile span { text-decoration:underline; cursor:pointer; }
+    .statusline { font-family:var(--font-mono); font-size:10px; letter-spacing:.7px; color:var(--text-secondary);
+      padding:0 14px 9px; background:rgba(8,8,14,.94); line-height:1.6; }
 
-    .skeleton { position:relative; overflow:hidden; min-height:230px; }
-    .skeleton::after { content:""; position:absolute; inset:0; background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%); animation:shimmer 1.2s infinite; }
-    .skeleton .bar { background:#e7e9e2; border-radius:8px; height:18px; margin:14px 0; }
-    .skeleton .bar.wide { height:34px; width:70%; }
-    @keyframes shimmer { from{transform:translateX(-100%)} to{transform:translateX(100%)} }
-    .state-card { grid-column:1/-1; text-align:center; padding:40px 22px; color:var(--muted); }
-    .state-card button { width:auto; margin-top:14px; padding:11px 22px; }
+    /* ---------- plot notes ---------- */
+    .plot-note { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); z-index:4;
+      text-align:center; font-family:var(--font-mono); pointer-events:none; max-width:min(430px,72vw); }
+    .plot-note .big { font-size:12.5px; letter-spacing:2.4px; text-transform:uppercase; color:var(--warn); text-shadow:0 0 10px rgba(255,180,84,.35); }
+    .plot-note .small { margin-top:9px; font-size:10.5px; line-height:1.85; letter-spacing:.5px; color:var(--text-secondary); text-transform:none; }
+    .plot-note .btn { pointer-events:auto; margin-top:14px; }
 
-    @media (max-width:900px) { header{grid-template-columns:1fr} form{grid-template-columns:repeat(2,1fr)} .grid{grid-template-columns:1fr} }
-    @media (max-width:560px) { main{width:min(100% - 20px,1120px);padding-top:28px} form{grid-template-columns:1fr} h1{font-size:3.4rem}.facts{grid-template-columns:1fr 1fr} }
+    .attrib { position:absolute; bottom:4px; left:50%; transform:translateX(-50%); z-index:4;
+      font-family:var(--font-mono); font-size:8.5px; letter-spacing:.5px; color:rgba(232,234,237,.5); background:rgba(5,5,10,.72); padding:2px 8px; border-radius:5px; }
+    .attrib a { color:inherit; }
+
+    .skeleton { height:58px; border-radius:10px; flex:0 0 auto;
+      background:linear-gradient(100deg,rgba(255,255,255,.03) 30%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.03) 70%);
+      background-size:220% 100%; animation:sh 1.3s infinite; }
+    @keyframes sh { from{background-position:200% 0} to{background-position:-40% 0} }
+
+    /* ---------- responsive ---------- */
+    @media (max-width:1180px) { :root { --rail:290px; } }
+    @media (max-width:900px) {
+      body { overflow:auto; }
+      .shell { grid-template-rows:auto auto auto auto auto auto; height:auto; min-height:100vh; }
+      .viewport { overflow:visible; }
+      .stage { position:relative; inset:auto; height:52vh; min-height:330px; }
+      .rail { position:static; width:auto; border-radius:0; border-left:0; border-right:0; border-bottom:0;
+        background:rgba(10,10,16,.96); backdrop-filter:none; -webkit-backdrop-filter:none; }
+      .rail-left { border-top:1px solid var(--glass-border); }
+      .hud-bl,.hud-br { display:none; }
+      .hud-corner { font-size:8.5px; }
+      .hud-tl { left:12px; }
+      .hud-tr { right:12px; }
+      body { overflow-x:hidden; }
+      .console { position:static; }
+      .console label { flex:1 1 118px; }
+      .console input,.console select { width:100%; }
+      .console .btn { flex:1 1 100%; }
+      .console .spacer { display:none; }
+      .console .loadfile { flex:1 1 100%; }
+      .console .loadfile .btn { width:100%; }
+    }
+    @media (max-width:560px) {
+      .stage { height:44vh; min-height:280px; }
+      .topbar { gap:12px; font-size:9.5px; }
+      .readout { grid-template-columns:1fr; }
+      .console { padding:10px; gap:9px; }
+      .console label { flex:1 1 100%; }
+    }
   </style>
 </head>
 <body>
-<main>
-  <header>
-    <div>
-      <div class="eyebrow">Singapore rental intelligence</div>
-      <p style="margin:10px 0 0;font-size:1.05rem;color:var(--green);font-weight:600;">Hi Bryce, from Jasper 👋</p>
-      <h1>Rental<br>Buddy</h1>
-      <p class="lead">Start with what you can spend and how much room you need. Rental Buddy finds building and unit profiles supported by signed rental history, then attaches live commute, amenity, and availability evidence only when a real source succeeds.</p>
-    </div>
-    <p class="truth"><strong>Evidence first.</strong><br>Historical rent is not a live listing. A nearby bus stop is not a verified commute. Rental Buddy keeps those truths separate.</p>
-  </header>
+<div class="shell">
 
-  <form id="search-form">
-    <label>Monthly budget<input name="monthly_budget" type="number" min="500" step="50" value="3500" required></label>
-    <label>Minimum sqft<input name="minimum_sqft" type="number" min="100" step="10" value="600" required></label>
-    <label>Bedrooms<select name="bedrooms"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+  <div class="topbar">
+    <span class="brand">RENTAL BUDDY <b>// GOD'S EYE</b></span>
+    <span class="tele"><span class="dot" id="link-dot"></span><span id="link-text">LINK …</span></span>
+    <span class="tele">EST <b id="tele-estimates">—</b></span>
+    <span class="tele">PROJECTS <b id="tele-projects">—</b></span>
+    <span class="tele">LATEST EVIDENCE <b id="tele-latest">—</b></span>
+    <span class="tele">BOARD REV <b id="tele-board">—</b></span>
+    <span class="spacer"></span>
+    <span class="tele">OPERATOR <b>JASPER</b> · P-2</span>
+    <span class="tele" id="tele-clock">—</span>
+  </div>
+
+  <div class="viewport">
+  <div class="stage">
+    <canvas id="plot"></canvas>
+    <div class="fx"></div>
+
+    <div class="hud-corner hud-tl">
+      <div><span class="k">SECTOR</span> SINGAPORE</div>
+      <div><span class="k">PROJ</span> WEB MERCATOR</div>
+      <div><span class="k">BASEMAP</span> <span id="hud-basemap">STANDBY</span></div>
+    </div>
+    <div class="hud-corner hud-tr">
+      <div><span class="k">CONTACTS</span> <span id="hud-contacts">0</span></div>
+      <div><span class="k">POS FIX</span> <span id="hud-fix">0</span></div>
+      <div><span class="k">NO FIX</span> <span id="hud-nofix">0</span></div>
+    </div>
+    <div class="hud-corner hud-bl">
+      <div><span class="k">CURSOR</span> <span id="hud-cursor">—</span></div>
+      <div><span class="k">SCALE</span> <span id="hud-scale">—</span></div>
+    </div>
+    <div class="hud-corner hud-br">
+      <div><span class="k">TRACK</span> <span id="hud-track">NONE</span></div>
+      <div><span class="k">RENT TRUTH</span> HISTORICAL SIGNED</div>
+    </div>
+
+    <div class="plot-note" id="plot-note"></div>
+    <div class="attrib" id="attrib" hidden>Basemap © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div>
+  </div>
+
+    <aside class="rail rail-left">
+      <div class="rail-head"><span>Contacts</span><span class="count" id="contacts-count">—</span></div>
+      <div class="rail-body" id="contacts"></div>
+    </aside>
+
+    <aside class="rail rail-right">
+      <div class="rail-head"><span>Dossier</span><span class="count" id="dossier-id">—</span></div>
+      <div class="rail-body" id="dossier"></div>
+    </aside>
+  </div>
+
+  <form class="console" id="search-form">
+    <label>Budget / mo<input name="monthly_budget" type="number" min="500" step="50" value="3500" required></label>
+    <label>Min sqft<input name="minimum_sqft" type="number" min="100" step="10" value="600" required></label>
+    <label>Beds<select name="bedrooms"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
     <label>Workplace<input name="workplace" value="SGInnovate" placeholder="Office or address"></label>
     <label>Max commute<input name="maximum_commute_minutes" type="number" min="5" step="5" value="20"></label>
-    <button type="submit" id="search-button">Find rentals</button>
+    <button class="btn" type="submit" id="search-button">Acquire</button>
+    <span class="spacer"></span>
+    <span class="loadfile"><button class="btn btn-ghost" type="button" id="loadfile-btn">Load enrichment</button>
+    <input type="file" id="artifact-input" accept=".json,application/json"></span>
   </form>
+  <div class="statusline" id="status">Standing by. The packaged model holds historical signed-rent evidence only.</div>
 
-  <div class="toolbar">
-    <div class="status" id="status" role="status">Ready to search the packaged rental model.</div>
-    <label class="loadfile">Have an enrichment artifact from the CLI? <span>Load result JSON</span><input type="file" id="artifact-input" accept=".json,application/json"></label>
-  </div>
-  <section class="grid" id="results"></section>
+</div>
 
-  <footer>Prototype evidence uses pre-existing historical signed-rent underwriting refreshed on 27 August 2026. Results are building/unit profiles, not guaranteed active listings. Every live fact shown carries its provider and checked time; anything else is labelled pending or unresolved.</footer>
-</main>
 <script>
-  const form = document.querySelector('#search-form');
-  const results = document.querySelector('#results');
-  const status = document.querySelector('#status');
-  const searchButton = document.querySelector('#search-button');
-  const artifactInput = document.querySelector('#artifact-input');
+/* ============================================================================
+   Rental Buddy — God's Eye
 
-  function money(value) { return new Intl.NumberFormat('en-SG',{style:'currency',currency:'SGD',maximumFractionDigits:0}).format(value); }
-  function escapeHtml(value) { return String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
-  function layer(kind, tag, title, body, provenance) {
-    const cite = provenance ? `<span class="provenance">${escapeHtml(provenance)}</span>` : '';
-    return `<div class="layer layer-${kind}"><span class="tag">${escapeHtml(tag)}</span><strong>${escapeHtml(title)}</strong> ${body}${cite}</div>`;
-  }
-  function checkedAt(value) {
-    if (!value) return '';
-    const time = new Date(value);
-    return Number.isNaN(time.valueOf()) ? '' : ` · checked ${time.toLocaleString('en-SG')}`;
+   A tactical plot of real geocoded positions. A candidate reaches the plot only
+   when it carries a verified coordinate from a named provider; anything without
+   a fix is listed as NO FIX and stays off the map.
+   ========================================================================== */
+
+const form = document.querySelector('#search-form');
+const statusLine = document.querySelector('#status');
+const searchButton = document.querySelector('#search-button');
+const artifactInput = document.querySelector('#artifact-input');
+const contactsEl = document.querySelector('#contacts');
+const dossierEl = document.querySelector('#dossier');
+const plotNote = document.querySelector('#plot-note');
+const canvas = document.querySelector('#plot');
+const ctx = canvas.getContext('2d');
+
+const state = { candidates: [], workplace: null, tracked: null };
+let basemap = { status: 'idle', tiles: [], z: 0 };
+let view = null;   // {minX,minY,spanX,spanY,w,h} in Web Mercator unit space
+
+/* ---------- helpers ---------- */
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c]));
+}
+const money = v => new Intl.NumberFormat('en-SG',{style:'currency',currency:'SGD',maximumFractionDigits:0}).format(v);
+const pad = (n, l = 2) => String(n).padStart(l, '0');
+const tagOf = i => 'RB-' + pad(i + 1);
+function checkedAt(v) {
+  if (!v) return '';
+  const t = new Date(v);
+  return Number.isNaN(t.valueOf()) ? '' : ` · checked ${t.toLocaleString('en-SG')}`;
+}
+
+/* ---------- Web Mercator ---------- */
+const mercX = lon => (lon + 180) / 360;
+const mercY = lat => { const s = Math.sin(lat * Math.PI / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
+const invMercX = x => x * 360 - 180;
+const invMercY = y => 90 - 360 * Math.atan(Math.exp((y - 0.5) * 2 * Math.PI)) / Math.PI;
+
+/* Candidates that actually carry a verified position fix. */
+function fixes() {
+  return state.candidates
+    .map((c, i) => ({ c, i, loc: c.location }))
+    .filter(p => p.loc && p.loc.status === 'verified' &&
+                 Number.isFinite(p.loc.latitude) && Number.isFinite(p.loc.longitude));
+}
+
+/* ---------- viewport ---------- */
+function computeView() {
+  const pts = fixes().map(p => [p.loc.longitude, p.loc.latitude]);
+  if (state.workplace) pts.push([state.workplace.longitude, state.workplace.latitude]);
+  if (!pts.length) { view = null; return; }
+
+  const xs = pts.map(p => mercX(p[0])), ys = pts.map(p => mercY(p[1]));
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
+
+  // A floor only guards the single-point case; ~2.5 km across.
+  const floor = 0.00007;
+  let spanX = Math.max(maxX - minX, floor) * 1.55;
+  let spanY = Math.max(maxY - minY, floor) * 1.55;
+
+  // Match the canvas aspect so the projection is never stretched.
+  const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
+  const aspect = w / h;
+  if (spanX / spanY < aspect) spanX = spanY * aspect; else spanY = spanX / aspect;
+
+  view = { minX: cx - spanX / 2, minY: cy - spanY / 2, spanX, spanY, w, h };
+}
+
+const toPx = (lon, lat) => view
+  ? [(mercX(lon) - view.minX) / view.spanX * view.w, (mercY(lat) - view.minY) / view.spanY * view.h]
+  : [0, 0];
+
+/* ---------- basemap ----------
+   Real OSM raster tiles. If they cannot be fetched the HUD reads BASEMAP
+   UNAVAILABLE and the plot falls back to a graticule: an unavailable layer is
+   labelled, never replaced with invented geography. */
+function loadBasemap() {
+  if (!view) { basemap = { status: 'idle', tiles: [], z: 0 }; paintBasemapHud(); return; }
+
+  const ideal = Math.log2((canvas.clientWidth / 256) / view.spanX);
+  let z = Math.max(0, Math.min(18, Math.round(ideal)));
+  let n, x0, x1, y0, y1;
+  const MAX_TILES = 60;
+  // Step back a level at a time rather than dropping the basemap outright.
+  for (;; z--) {
+    n = 2 ** z;
+    x0 = Math.floor(view.minX * n); x1 = Math.floor((view.minX + view.spanX) * n);
+    y0 = Math.floor(view.minY * n); y1 = Math.floor((view.minY + view.spanY) * n);
+    if (z <= 0 || (x1 - x0 + 1) * (y1 - y0 + 1) <= MAX_TILES) break;
   }
 
-  function commuteLayer(candidate) {
-    const commute = candidate.commute || {};
-    const workplace = commute.workplace ? ` to ${commute.workplace}` : '';
-    if (commute.status === 'verified') {
-      const mode = String(commute.mode || 'route').replace(/_/g,' ');
-      const overLimit = commute.within_limit === false;
-      const withinText = commute.within_limit === true ? ' — within your limit'
-        : overLimit ? ` — over your ${commute.maximum_minutes}-minute limit` : '';
-      return layer(overLimit ? 'over' : 'verified', overLimit ? 'over limit' : 'verified', 'Commute',
-        `${escapeHtml(String(Math.round(commute.minutes)))} min by ${escapeHtml(mode)}${escapeHtml(workplace)}${escapeHtml(withinText)}.`,
-        `${commute.provider || 'routing provider'}${checkedAt(commute.checked_at)}`);
-    }
-    if (commute.status === 'unresolved') {
-      return layer('unresolved', 'unresolved', 'Commute',
-        `Route check${escapeHtml(workplace)} failed (${escapeHtml(commute.reason || 'unknown reason')}). Not treated as a pass or a fail.`,
-        `${commute.provider || 'routing provider'}${checkedAt(commute.checked_at)}`);
-    }
-    if (commute.status === 'not_requested') {
-      return layer('pending', 'not requested', 'Commute', 'No workplace given, so no route was checked.');
-    }
-    return layer('pending', 'pending', 'Commute', 'Not yet checked against a real routing provider.');
-  }
+  const tiles = [];
+  let pending = 0, ok = 0;
+  basemap = { status: 'loading', tiles, z };
+  paintBasemapHud();
 
-  function nearbyLayer(candidate) {
-    const nearby = candidate.nearby || {};
-    if (nearby.status === 'verified') {
-      const chips = [];
-      for (const [key, label] of [['mrt_stations','MRT'],['bus_stops','Bus'],['groceries','Grocery'],['schools','School']]) {
-        for (const item of (nearby[key] || []).slice(0, 2)) {
-          chips.push(`<span class="chip">${escapeHtml(label)}: ${escapeHtml(item.name)} · ${escapeHtml(String(item.straight_line_distance_m))}m*</span>`);
-        }
+  for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
+    if (y < 0 || y >= n) continue;
+    const img = new Image();
+    pending++;
+    img.onload = () => {
+      ok++; tiles.push({ img, x, y });
+      document.querySelector('#attrib').hidden = false;
+      if (--pending === 0) { basemap.status = 'live'; paintBasemapHud(); }
+      draw();
+    };
+    img.onerror = () => {
+      if (--pending === 0) { basemap.status = ok ? 'partial' : 'unavailable'; paintBasemapHud(); draw(); }
+    };
+    img.src = `https://tile.openstreetmap.org/${z}/${((x % n) + n) % n}/${y}.png`;
+  }
+  if (pending === 0) { basemap.status = 'unavailable'; paintBasemapHud(); }
+}
+
+function paintBasemapHud() {
+  const labels = { live:'OSM RASTER', partial:'OSM PARTIAL', unavailable:'UNAVAILABLE',
+                   loading:'ACQUIRING…', skipped:'GRATICULE ONLY', idle:'STANDBY' };
+  const el = document.querySelector('#hud-basemap');
+  el.textContent = labels[basemap.status] || '—';
+  el.style.color = basemap.status === 'unavailable' ? 'var(--warn)' : '';
+  document.querySelector('#attrib').hidden = !(basemap.status === 'live' || basemap.status === 'partial');
+}
+
+/* ---------- drawing ---------- */
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+  canvas.height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  computeView();
+  draw();
+}
+
+function draw() {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#05050a';
+  ctx.fillRect(0, 0, w, h);
+  if (!view) { drawGraticule(w, h, true); return; }
+  drawTiles(w, h);
+  drawGraticule(w, h, false);
+  drawLinks();
+  drawWorkplace();
+  drawContacts();
+  drawScaleBar(w, h);
+}
+
+function drawTiles(w, h) {
+  if (!basemap.tiles.length) return;
+  const n = 2 ** basemap.z;
+  ctx.save();
+  ctx.globalAlpha = 0.62;
+  // A colour grade over real imagery, not invented geography.
+  ctx.filter = 'grayscale(1) invert(1) brightness(.52) contrast(1.5) sepia(.6) hue-rotate(150deg) saturate(2.4)';
+  for (const t of basemap.tiles) {
+    const px = (t.x / n - view.minX) / view.spanX * w;
+    const py = (t.y / n - view.minY) / view.spanY * h;
+    const sx = (1 / n) / view.spanX * w, sy = (1 / n) / view.spanY * h;
+    ctx.drawImage(t.img, px, py, Math.ceil(sx) + 1, Math.ceil(sy) + 1);
+  }
+  ctx.restore();
+}
+
+function drawGraticule(w, h, empty) {
+  ctx.save();
+  ctx.strokeStyle = empty ? 'rgba(0,212,255,.055)' : 'rgba(0,212,255,.09)';
+  ctx.lineWidth = 1;
+  const step = 46;
+  for (let x = (w / 2) % step; x < w; x += step) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+  for (let y = (h / 2) % step; y < h; y += step) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+  ctx.restore();
+}
+
+/* The routing provider returned a duration with overview=false, so no route
+   geometry exists. This connector is drawn and labelled as a link, never as a
+   road path. */
+function drawLinks() {
+  if (!state.workplace) return;
+  const [wx, wy] = toPx(state.workplace.longitude, state.workplace.latitude);
+  for (const p of fixes()) {
+    const cm = p.c.commute || {};
+    if (cm.status !== 'verified') continue;
+    const [x, y] = toPx(p.loc.longitude, p.loc.latitude);
+    const over = cm.within_limit === false;
+    const tracked = state.tracked === p.i;
+
+    ctx.save();
+    ctx.setLineDash([5, 5]);
+    ctx.lineWidth = tracked ? 1.6 : 1;
+    ctx.strokeStyle = over
+      ? (tracked ? 'rgba(255,180,84,.95)' : 'rgba(255,180,84,.5)')
+      : (tracked ? 'rgba(56,224,139,.9)' : 'rgba(56,224,139,.42)');
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(wx, wy); ctx.stroke();
+    ctx.restore();
+
+    if (tracked && Number.isFinite(cm.minutes)) {
+      const mx = (x + wx) / 2, my = (y + wy) / 2;
+      const label = `${Math.round(cm.minutes)} MIN ${String(cm.mode || '').toUpperCase()} · LINK, NOT ROUTE`;
+      ctx.save();
+      ctx.font = '9px ui-monospace,monospace';
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = 'rgba(5,5,10,.9)';
+      ctx.fillRect(mx - tw / 2 - 5, my - 15, tw + 10, 15);
+      ctx.strokeStyle = over ? 'rgba(255,180,84,.5)' : 'rgba(56,224,139,.45)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(mx - tw / 2 - 5, my - 15, tw + 10, 15);
+      ctx.fillStyle = over ? '#ffb454' : '#38e08b';
+      ctx.fillText(label, mx - tw / 2, my - 4.5);
+      ctx.restore();
+    }
+  }
+}
+
+function drawWorkplace() {
+  const wp = state.workplace;
+  if (!wp) return;
+  const [x, y] = toPx(wp.longitude, wp.latitude);
+  ctx.save();
+  ctx.strokeStyle = '#00d4ff';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(x - 11, y); ctx.lineTo(x - 4, y);
+  ctx.moveTo(x + 4, y); ctx.lineTo(x + 11, y);
+  ctx.moveTo(x, y - 11); ctx.lineTo(x, y - 4);
+  ctx.moveTo(x, y + 4); ctx.lineTo(x, y + 11);
+  ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI * 2);
+  ctx.strokeStyle = 'rgba(0,212,255,.4)';
+  ctx.stroke();
+  ctx.font = '9px ui-monospace,monospace';
+  ctx.fillStyle = '#00d4ff';
+  ctx.fillText('WORKPLACE · ' + String(wp.label || '').toUpperCase(), x + 19, y + 3.5);
+  ctx.restore();
+}
+
+function drawContacts() {
+  for (const p of fixes()) {
+    const [x, y] = toPx(p.loc.longitude, p.loc.latitude);
+    const tracked = state.tracked === p.i;
+    const cm = p.c.commute || {};
+    const colour = cm.status === 'verified'
+      ? (cm.within_limit === false ? '#ffb454' : '#38e08b')
+      : 'rgba(232,234,237,.62)';
+
+    ctx.save();
+    const s = tracked ? 17 : 11, arm = s * 0.42;
+    ctx.strokeStyle = tracked ? '#00d4ff' : colour;
+    ctx.lineWidth = tracked ? 1.7 : 1.1;
+    for (const [sx, sy] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
+      ctx.beginPath();
+      ctx.moveTo(x + sx * s, y + sy * s - sy * arm);
+      ctx.lineTo(x + sx * s, y + sy * s);
+      ctx.lineTo(x + sx * s - sx * arm, y + sy * s);
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2);
+    ctx.fillStyle = colour; ctx.fill();
+    if (tracked) {
+      ctx.beginPath(); ctx.arc(x, y, 25, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(0,212,255,.28)'; ctx.lineWidth = 1; ctx.stroke();
+    }
+    ctx.font = (tracked ? 'bold ' : '') + '9px ui-monospace,monospace';
+    ctx.fillStyle = tracked ? '#00d4ff' : 'rgba(232,234,237,.8)';
+    ctx.fillText(tagOf(p.i), x + s + 5, tracked ? y - 2 : y + 3.5);
+    if (tracked) {
+      ctx.fillStyle = 'rgba(232,234,237,.62)';
+      ctx.fillText(String(p.c.building).toUpperCase().slice(0, 24), x + s + 5, y + 8);
+    }
+    ctx.restore();
+  }
+}
+
+function drawScaleBar(w, h) {
+  // Real ground distance, derived from the projection at the view's centre latitude.
+  const centreLat = invMercY(view.minY + view.spanY / 2);
+  const metresPerUnit = 40075016.686 * Math.cos(centreLat * Math.PI / 180);
+  const metres = Math.min(150, w * 0.2) / w * view.spanX * metresPerUnit;
+  const nice = [50,100,200,500,1000,2000,5000,10000,20000,50000]
+    .reduce((a, b) => Math.abs(b - metres) < Math.abs(a - metres) ? b : a);
+  const px = nice / metresPerUnit / view.spanX * w;
+  const x = 16, y = h - 30;
+  ctx.save();
+  ctx.strokeStyle = 'rgba(0,255,255,.55)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x, y - 4); ctx.lineTo(x, y); ctx.lineTo(x + px, y); ctx.lineTo(x + px, y - 4);
+  ctx.stroke();
+  ctx.restore();
+  document.querySelector('#hud-scale').textContent = nice >= 1000 ? `${nice / 1000} KM` : `${nice} M`;
+}
+
+/* ---------- evidence layers ---------- */
+function layer(kind, tagText, title, body, prov) {
+  return `<div class="layer l-${kind}">
+    <div class="lh"><span class="tag">${escapeHtml(tagText)}</span><span class="lt">${escapeHtml(title)}</span></div>
+    <div>${body}</div>
+    ${prov ? `<span class="prov">${escapeHtml(prov)}</span>` : ''}
+  </div>`;
+}
+
+function locationLayer(c) {
+  const l = c.location;
+  if (l && l.status === 'verified') {
+    return layer('verified', 'fix', 'Position',
+      `${l.latitude.toFixed(6)}, ${l.longitude.toFixed(6)} — plotted from a real geocode.`,
+      `${l.provider || 'geocoder'}${checkedAt(l.checked_at)}`);
+  }
+  if (l && l.status === 'unresolved') {
+    return layer('unresolved', 'no fix', 'Position',
+      `Geocode failed (${escapeHtml(l.reason || 'unknown reason')}). Not plotted — a failed lookup is not a location.`,
+      `${l.provider || 'geocoder'}${checkedAt(l.checked_at)}`);
+  }
+  return layer('pending', 'no fix', 'Position',
+    'No geocode has been run for this building, so it is not on the plot. Run the enrichment lane to place it.');
+}
+
+function commuteLayer(c) {
+  const cm = c.commute || {};
+  const wp = cm.workplace ? ` to ${cm.workplace}` : '';
+  if (cm.status === 'verified') {
+    const mode = String(cm.mode || 'route').replace(/_/g, ' ');
+    const over = cm.within_limit === false;
+    const within = cm.within_limit === true ? ' — within your limit'
+      : over ? ` — over your ${cm.maximum_minutes}-minute limit` : '';
+    return layer(over ? 'over' : 'verified', over ? 'over limit' : 'verified', 'Commute',
+      `${escapeHtml(String(Math.round(cm.minutes)))} min by ${escapeHtml(mode)}${escapeHtml(wp)}${escapeHtml(within)}.`,
+      `${cm.provider || 'routing provider'}${checkedAt(cm.checked_at)} · duration only, no route geometry returned`);
+  }
+  if (cm.status === 'unresolved') {
+    return layer('unresolved', 'unresolved', 'Commute',
+      `Route check${escapeHtml(wp)} failed (${escapeHtml(cm.reason || 'unknown reason')}). Not treated as a pass or a fail.`,
+      `${cm.provider || 'routing provider'}${checkedAt(cm.checked_at)}`);
+  }
+  if (cm.status === 'not_requested') {
+    return layer('pending', 'not requested', 'Commute', 'No workplace given, so no route was checked.');
+  }
+  return layer('pending', 'pending', 'Commute', 'Not yet checked against a real routing provider.');
+}
+
+function nearbyLayer(c) {
+  const n = c.nearby || {};
+  if (n.status === 'verified') {
+    const chips = [];
+    for (const [key, label] of [['mrt_stations','MRT'],['bus_stops','Bus'],['groceries','Grocery'],['schools','School']]) {
+      for (const item of (n[key] || []).slice(0, 2)) {
+        chips.push(`<span class="chip">${escapeHtml(label)} · ${escapeHtml(item.name)} · ${escapeHtml(String(item.straight_line_distance_m))}m*</span>`);
       }
-      const body = chips.length ? `<div class="chips">${chips.join('')}</div>` : 'No amenities found in the search radius.';
-      return layer('verified', 'verified', 'Nearby', body,
-        `${nearby.provider || 'map provider'}${checkedAt(nearby.checked_at)} · *straight-line distance, not travel time`);
     }
-    if (nearby.status === 'unresolved') {
-      return layer('unresolved', 'unresolved', 'Nearby',
-        `Amenity lookup failed (${escapeHtml(nearby.reason || 'unknown reason')}).`,
-        `${nearby.provider || 'map provider'}${checkedAt(nearby.checked_at)}`);
-    }
-    return layer('pending', 'pending', 'Nearby', 'Bus, MRT, grocery, and school data not yet retrieved from a real source.');
+    const body = chips.length ? `<div class="chips">${chips.join('')}</div>` : 'No amenities found in the search radius.';
+    return layer('verified', 'verified', 'Nearby', body,
+      `${n.provider || 'map provider'}${checkedAt(n.checked_at)} · *straight-line distance, not travel time`);
   }
-
-  function availabilityLayer(candidate) {
-    const availability = candidate.availability || {};
-    if (availability.status === 'verified') {
-      return layer('verified', 'verified', 'Availability',
-        `${escapeHtml(String(availability.active_listing_count ?? '?'))} active listing(s) found.`,
-        `${availability.provider || availability.source || 'live source'}${checkedAt(availability.checked_at)}`);
-    }
-    if (availability.status === 'unresolved') {
-      return layer('unresolved', 'unresolved', 'Availability',
-        `Live listing check failed (${escapeHtml(availability.reason || 'unknown reason')}). A blocked check is not “no listings”.`,
-        `${availability.provider || 'live source'}${checkedAt(availability.checked_at)}`);
-    }
-    if (availability.status === 'not_checked' || !availability.status) {
-      return layer('pending', 'not checked', 'Availability', 'No live listing source has been queried. This profile is not a listing.');
-    }
-    return layer('pending', escapeHtml(availability.status), 'Availability', 'Status reported without live proof; treated as unchecked. This profile is not a listing.');
+  if (n.status === 'unresolved') {
+    return layer('unresolved', 'unresolved', 'Nearby',
+      `Amenity lookup failed (${escapeHtml(n.reason || 'unknown reason')}).`,
+      `${n.provider || 'map provider'}${checkedAt(n.checked_at)}`);
   }
+  return layer('pending', 'pending', 'Nearby', 'Bus, MRT, grocery, and school data not yet retrieved from a real source.');
+}
 
-  function card(candidate) {
-    const rent = candidate.rental_evidence;
-    const unit = candidate.unit_profile;
-    const reasons = candidate.reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join('');
-    const warnings = candidate.warnings.length ? `<p class="warning">Check: ${candidate.warnings.map(escapeHtml).join(' · ')}</p>` : '';
-    return `<article>
-      <div class="card-top"><div><div class="eyebrow">District ${escapeHtml(candidate.district || '—')}</div><h2>${escapeHtml(candidate.building)}</h2></div><span class="score" title="Blend of evidence confidence, recency, evidence count, value, and budget safety — not building quality">${candidate.recommendation_score}/100<small>evidence score</small></span></div>
-      <div class="facts">
-        <div class="fact"><strong>${money(rent.fair_rent_expected)}</strong><span>expected historical rent</span></div>
-        <div class="fact"><strong>${unit.size_sqft.toLocaleString()} sqft</strong><span>${escapeHtml(unit.bedrooms)} bedroom</span></div>
-        <div class="fact"><strong>S$${Number(rent.rent_psf_expected).toFixed(2)}</strong><span>rent PSF / month</span></div>
-        <div class="fact"><strong>${escapeHtml(rent.confidence_grade)}</strong><span>evidence confidence</span></div>
-        <div class="fact"><strong>${rent.evidence_count}</strong><span>signed-rent records</span></div>
-        <div class="fact"><strong>${escapeHtml(rent.latest_contract_month || 'unresolved')}</strong><span>latest evidence</span></div>
+function availabilityLayer(c) {
+  const a = c.availability || {};
+  if (a.status === 'verified') {
+    return layer('verified', 'verified', 'Availability',
+      `${escapeHtml(String(a.active_listing_count ?? '?'))} active listing(s) found.`,
+      `${a.provider || a.source || 'live source'}${checkedAt(a.checked_at)}`);
+  }
+  if (a.status === 'unresolved') {
+    return layer('unresolved', 'unresolved', 'Availability',
+      `Live listing check failed (${escapeHtml(a.reason || 'unknown reason')}). A blocked check is not "no listings".`,
+      `${a.provider || 'live source'}${checkedAt(a.checked_at)}`);
+  }
+  if (a.status === 'not_checked' || !a.status) {
+    return layer('pending', 'not checked', 'Availability', 'No live listing source has been queried. This profile is not a listing.');
+  }
+  return layer('pending', escapeHtml(a.status), 'Availability', 'Status reported without live proof; treated as unchecked. This profile is not a listing.');
+}
+
+/* ---------- contacts roster ---------- */
+function pips(c) {
+  const grade = s => s === 'verified' ? 'ok' : s === 'unresolved' ? 'bad' : '';
+  const cm = c.commute || {};
+  const commutePip = cm.status === 'verified' ? (cm.within_limit === false ? 'warn' : 'ok') : grade(cm.status);
+  const locPip = grade((c.location || {}).status);
+  return [locPip, commutePip, grade((c.nearby || {}).status), grade((c.availability || {}).status)]
+    .map(k => `<div class="pip ${k}"></div>`).join('');
+}
+
+function renderContacts() {
+  const cs = state.candidates;
+  document.querySelector('#contacts-count').textContent = cs.length ? `${cs.length} TRACKED` : '—';
+  if (!cs.length) { contactsEl.innerHTML = ''; return; }
+
+  contactsEl.innerHTML = cs.map((c, i) => {
+    const hasFix = c.location && c.location.status === 'verified';
+    const cm = c.commute || {};
+    const sub = hasFix
+      ? (cm.status === 'verified'
+          ? `${Math.round(cm.minutes)} min ${escapeHtml(cm.mode || '')}${cm.within_limit === false ? ' · over limit' : ''}`
+          : 'fix acquired · commute pending')
+      : 'no position fix · not plotted';
+    return `<button type="button" class="contact ${state.tracked === i ? 'tracked' : ''} ${hasFix ? '' : 'nofix'}" data-i="${i}">
+      <div class="contact-top">
+        <span class="contact-id">${tagOf(i)}${hasFix ? '' : ' · NO FIX'}</span>
+        <span class="contact-score">${escapeHtml(String(c.recommendation_score))}/100</span>
       </div>
-      <div class="layers">
-        ${layer('verified', 'historical', 'Fair rent', `${money(rent.fair_rent_low)}–${money(rent.fair_rent_high)} from signed-rent underwriting. Not a live listing price.`, 'packaged URA signed-rent evidence')}
-        ${commuteLayer(candidate)}
-        ${nearbyLayer(candidate)}
-        ${availabilityLayer(candidate)}
-      </div>
-      <ul>${reasons}</ul>${warnings}
-    </article>`;
-  }
+      <p class="contact-name">${escapeHtml(c.building)}</p>
+      <p class="contact-sub">D${escapeHtml(c.district || '—')} · ${escapeHtml(String(c.unit_profile.size_sqft))} sqft · ${escapeHtml(String(c.unit_profile.bedrooms))}br · ${money(c.rental_evidence.fair_rent_expected)}</p>
+      <p class="contact-sub">${sub}</p>
+      <div class="contact-bar" title="position · commute · nearby · availability">${pips(c)}</div>
+    </button>`;
+  }).join('');
 
-  function renderLoading() {
-    results.innerHTML = Array.from({length:2}, () =>
-      '<article class="skeleton" aria-hidden="true"><div class="bar wide"></div><div class="bar"></div><div class="bar"></div><div class="bar" style="width:55%"></div></article>'
-    ).join('');
-  }
-  function renderEmpty() {
-    results.innerHTML = '<article class="state-card"><h2>No supported profiles matched</h2><p>No building had recent signed-rent evidence inside that budget and size. Try raising the budget, lowering the minimum size, or removing the bedroom filter.</p></article>';
-  }
-  function renderError(message) {
-    results.innerHTML = `<article class="state-card"><h2>Search failed</h2><p>${escapeHtml(message)}</p><button type="button" id="retry-button">Try again</button></article>`;
-    document.querySelector('#retry-button').addEventListener('click', search);
-  }
-  function renderResult(data, sourceNote) {
-    const enrichment = data.summary.enrichment;
-    const enrichedNote = enrichment ? ` Live enrichment: commute verified for ${enrichment.commute_verified}, amenities for ${enrichment.nearby_verified} of ${data.candidates.length} candidates.` : '';
-    status.textContent = `${data.summary.matched_projects_before_limit} buildings fit the historical budget-and-size screen; showing the strongest evidence profiles.${enrichedNote}${sourceNote || ''}`;
-    if (!data.candidates.length) { renderEmpty(); return; }
-    results.innerHTML = data.candidates.map(card).join('');
-  }
+  contactsEl.querySelectorAll('.contact').forEach(el =>
+    el.addEventListener('click', () => track(Number(el.dataset.i))));
+}
 
-  async function search(event) {
-    if (event && event.preventDefault) event.preventDefault();
-    status.textContent = 'Searching historical signed-rent evidence…';
-    searchButton.disabled = true;
-    renderLoading();
-    const parameters = new URLSearchParams(new FormData(form));
-    parameters.set('limit','4');
-    try {
-      const response = await fetch(`/api/recommendations?${parameters}`);
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || `Search failed (HTTP ${response.status})`);
-      renderResult(data);
-    } catch (error) {
-      status.textContent = 'Could not complete the search.';
-      renderError(error.message);
-    } finally {
-      searchButton.disabled = false;
+/* ---------- dossier ---------- */
+function renderDossier() {
+  const i = state.tracked;
+  if (i === null || !state.candidates[i]) {
+    document.querySelector('#dossier-id').textContent = '—';
+    dossierEl.innerHTML = '<div class="dossier-empty">No contact tracked<br>Select a contact to open its evidence dossier</div>';
+    return;
+  }
+  const candidate = state.candidates[i];
+  const rent = candidate.rental_evidence, unit = candidate.unit_profile;
+  document.querySelector('#dossier-id').textContent = tagOf(i);
+
+  dossierEl.innerHTML = `<div class="dossier">
+    <h2>${escapeHtml(candidate.building)}</h2>
+    <p class="sub" title="Blend of evidence confidence, recency, evidence count, value, and budget safety — not building quality">District ${escapeHtml(candidate.district || '—')} · ${escapeHtml(String(candidate.recommendation_score))}/100 evidence score</p>
+    <div class="readout">
+      <div><b>${money(rent.fair_rent_expected)}</b><span>expected historical rent</span></div>
+      <div><b>${escapeHtml(String(unit.size_sqft))} sqft</b><span>${escapeHtml(String(unit.bedrooms))} bedroom</span></div>
+      <div><b>S$${Number(rent.rent_psf_expected).toFixed(2)}</b><span>rent psf / month</span></div>
+      <div><b>${escapeHtml(rent.confidence_grade)}</b><span>evidence confidence</span></div>
+      <div><b>${escapeHtml(String(rent.evidence_count))}</b><span>signed-rent records</span></div>
+      <div><b>${escapeHtml(rent.latest_contract_month || 'unresolved')}</b><span>latest evidence</span></div>
+    </div>
+    ${layer('verified', 'historical', 'Fair rent',
+      `${money(rent.fair_rent_low)}–${money(rent.fair_rent_high)} from signed-rent underwriting. Not a live listing price.`,
+      'packaged URA signed-rent evidence')}
+    ${locationLayer(candidate)}
+    ${commuteLayer(candidate)}
+    ${nearbyLayer(candidate)}
+    ${availabilityLayer(candidate)}
+    <ul class="reasons">${(candidate.reasons || []).map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
+    ${(candidate.warnings || []).length ? `<div class="warnbox">Check: ${candidate.warnings.map(escapeHtml).join(' · ')}</div>` : ''}
+  </div>`;
+}
+
+function track(i) {
+  state.tracked = (state.tracked === i) ? null : i;
+  document.querySelector('#hud-track').textContent = state.tracked === null ? 'NONE' : tagOf(state.tracked);
+  renderContacts();
+  renderDossier();
+  draw();
+}
+
+/* ---------- plot state note ---------- */
+function renderPlotNote() {
+  const total = state.candidates.length;
+  const fixed = fixes().length;
+  document.querySelector('#hud-contacts').textContent = total;
+  document.querySelector('#hud-fix').textContent = fixed;
+  document.querySelector('#hud-nofix').textContent = total - fixed;
+
+  if (!total) {
+    plotNote.innerHTML = `<div class="big">No contacts</div>
+      <div class="small">Set a budget and size, then <b>Acquire</b> to screen the packaged signed-rent model.</div>`;
+  } else if (!fixed) {
+    plotNote.innerHTML = `<div class="big">No position fix — ${total} contact${total > 1 ? 's' : ''} unplotted</div>
+      <div class="small">The packaged model carries signed-rent evidence but no coordinates, and nothing is placed on the plot without a real geocode.<br>
+      Run the enrichment lane, then <b>Load enrichment</b> to plot verified positions, routes, and amenities.</div>`;
+  } else {
+    plotNote.innerHTML = '';
+  }
+}
+
+/* ---------- workplace fix ----------
+   Read only from a real routing source URL: the routing provider encodes the
+   resolved coordinates in the request it answered, so the pin is a real
+   geocode rather than a guess. With no verified route there is no pin. */
+function deriveWorkplace(data) {
+  for (const c of data.candidates || []) {
+    const cm = c.commute || {};
+    if (cm.status !== 'verified' || !cm.source) continue;
+    const m = String(cm.source).match(/\/([-\d.]+),([-\d.]+);([-\d.]+),([-\d.]+)/);
+    if (!m) continue;
+    const lon = parseFloat(m[3]), lat = parseFloat(m[4]);
+    if (Number.isFinite(lon) && Number.isFinite(lat)) {
+      return { longitude: lon, latitude: lat, label: cm.workplace || 'workplace' };
     }
   }
+  return null;
+}
 
-  artifactInput.addEventListener('change', async () => {
-    const file = artifactInput.files[0];
-    if (!file) return;
-    try {
-      const parsed = JSON.parse(await file.text());
-      const data = parsed.result || parsed; // accept a raw result or a CLI enrichment artifact
-      if (data.schema_version !== 'rental-buddy-result-1.0') throw new Error('Not a Rental Buddy result file');
-      renderResult(data, ` Loaded from file “${file.name}”.`);
-    } catch (error) {
-      status.textContent = 'Could not load that file.';
-      renderError(error.message);
-    } finally {
-      artifactInput.value = '';
+/* ---------- render pipeline ---------- */
+function renderResult(data, sourceNote) {
+  state.candidates = data.candidates || [];
+  state.workplace = deriveWorkplace(data);
+  state.tracked = null;
+  document.querySelector('#hud-track').textContent = 'NONE';
+
+  const e = data.summary.enrichment;
+  const enriched = e ? ` Enrichment: commute verified ${e.commute_verified}, amenities ${e.nearby_verified} of ${state.candidates.length}.` : '';
+  statusLine.textContent = `${data.summary.matched_projects_before_limit} buildings fit the historical budget-and-size screen; showing the strongest evidence profiles.${enriched}${sourceNote || ''} Availability: ${data.summary.availability_truth}`;
+
+  computeView();
+  renderContacts();
+  renderDossier();
+  renderPlotNote();
+  draw();
+  loadBasemap();
+
+  // Auto-track the strongest contact that actually has a fix.
+  const first = fixes()[0];
+  if (first) track(first.i);
+}
+
+function renderLoading() {
+  contactsEl.innerHTML = Array.from({ length: 4 }, () => '<div class="skeleton"></div>').join('');
+  plotNote.innerHTML = '<div class="big">Acquiring…</div><div class="small">Screening the packaged signed-rent model.</div>';
+}
+
+function clearPlot() {
+  state.candidates = [];
+  state.workplace = null;
+  state.tracked = null;
+  document.querySelector('#hud-track').textContent = 'NONE';
+  contactsEl.innerHTML = '';
+  computeView();
+  renderContacts();
+  renderDossier();
+  renderPlotNote();
+  draw();
+}
+
+function renderEmpty() {
+  clearPlot();
+  plotNote.innerHTML = `<div class="big">No supported profiles</div>
+    <div class="small">No building had recent signed-rent evidence inside that budget and size. Raise the budget, lower the minimum size, or clear the bedroom filter.</div>`;
+}
+
+function renderError(message) {
+  clearPlot();
+  plotNote.innerHTML = `<div class="big" style="color:var(--bad)">Acquisition failed</div>
+    <div class="small">${escapeHtml(message)}</div>
+    <button class="btn" type="button" id="retry-button">Retry</button>`;
+  document.querySelector('#retry-button').addEventListener('click', search);
+}
+
+/* ---------- actions ---------- */
+async function search(event) {
+  if (event && event.preventDefault) event.preventDefault();
+  statusLine.textContent = 'Searching historical signed-rent evidence…';
+  searchButton.disabled = true;
+  renderLoading();
+  const params = new URLSearchParams(new FormData(form));
+  params.set('limit', '4');
+  try {
+    const response = await fetch(`/api/recommendations?${params}`);
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || `Search failed (HTTP ${response.status})`);
+    if (!(data.candidates || []).length) {
+      statusLine.textContent = 'No profiles matched that screen.';
+      renderEmpty();
+      return;
     }
-  });
-
-  form.addEventListener('submit', search);
-
-  // Shareable searches: prefill the form from URL query parameters.
-  const initial = new URLSearchParams(location.search);
-  for (const element of form.elements) {
-    if (element.name && initial.has(element.name)) element.value = initial.get(element.name);
+    renderResult(data);
+  } catch (error) {
+    statusLine.textContent = 'Could not complete the search.';
+    renderError(error.message);
+  } finally {
+    searchButton.disabled = false;
   }
-  // QA-only freeze hook so reviewers can capture each UI state; never set by the app itself.
-  const frozenState = initial.get('qa_state');
-  if (frozenState === 'loading') { status.textContent = 'Searching historical signed-rent evidence…'; renderLoading(); }
-  else if (frozenState === 'empty') { renderEmpty(); }
-  else if (frozenState === 'error') { renderError('Simulated failure for QA evidence.'); }
-  else search();
+}
+
+document.querySelector('#loadfile-btn').addEventListener('click', () => artifactInput.click());
+
+artifactInput.addEventListener('change', async () => {
+  const file = artifactInput.files[0];
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    const data = parsed.result || parsed;   // accept a raw result or a CLI enrichment artifact
+    if (data.schema_version !== 'rental-buddy-result-1.0') throw new Error('Not a Rental Buddy result file');
+    renderResult(data, ` Loaded from file "${file.name}".`);
+  } catch (error) {
+    statusLine.textContent = 'Could not load that file.';
+    renderError(error.message);
+  } finally {
+    artifactInput.value = '';
+  }
+});
+
+form.addEventListener('submit', search);
+
+canvas.addEventListener('mousemove', event => {
+  const readout = document.querySelector('#hud-cursor');
+  if (!view) { readout.textContent = '—'; return; }
+  const r = canvas.getBoundingClientRect();
+  const lon = invMercX(view.minX + (event.clientX - r.left) / r.width * view.spanX);
+  const lat = invMercY(view.minY + (event.clientY - r.top) / r.height * view.spanY);
+  readout.textContent = `${lat.toFixed(4)} ${lon.toFixed(4)}`;
+});
+
+canvas.addEventListener('click', event => {
+  if (!view) return;
+  const r = canvas.getBoundingClientRect();
+  const mx = event.clientX - r.left, my = event.clientY - r.top;
+  let best = null, bestD = 26;
+  for (const p of fixes()) {
+    const [x, y] = toPx(p.loc.longitude, p.loc.latitude);
+    const d = Math.hypot(x - mx, y - my);
+    if (d < bestD) { bestD = d; best = p.i; }
+  }
+  if (best !== null) track(best);
+});
+
+window.addEventListener('resize', () => { resize(); loadBasemap(); });
+
+/* ---------- telemetry ---------- */
+function clock() {
+  const d = new Date();
+  document.querySelector('#tele-clock').textContent =
+    `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}Z`;
+}
+setInterval(clock, 1000);
+clock();
+
+async function health() {
+  const dot = document.querySelector('#link-dot'), text = document.querySelector('#link-text');
+  try {
+    const response = await fetch('/api/health');
+    const h = await response.json();
+    dot.className = 'dot live';
+    text.textContent = 'LINK LIVE';
+    const stats = h.rental_data || {};
+    if (stats.estimate_rows != null) document.querySelector('#tele-estimates').textContent = Number(stats.estimate_rows).toLocaleString();
+    if (stats.projects != null) document.querySelector('#tele-projects').textContent = Number(stats.projects).toLocaleString();
+    if (stats.latest_contract_month) document.querySelector('#tele-latest').textContent = stats.latest_contract_month;
+    if (h.board_revision != null) document.querySelector('#tele-board').textContent = h.board_revision;
+  } catch {
+    dot.className = 'dot down';
+    text.textContent = 'LINK DOWN';
+  }
+}
+health();
+
+/* ---------- boot ---------- */
+resize();
+renderDossier();
+renderPlotNote();
+
+// Shareable searches: prefill the console from URL query parameters.
+const initial = new URLSearchParams(location.search);
+for (const element of form.elements) {
+  if (element.name && initial.has(element.name)) element.value = initial.get(element.name);
+}
+// QA-only freeze hook so reviewers can capture each UI state; never set by the app itself.
+const frozen = initial.get('qa_state');
+if (frozen === 'loading') { statusLine.textContent = 'Searching historical signed-rent evidence…'; renderLoading(); }
+else if (frozen === 'empty') { renderEmpty(); }
+else if (frozen === 'error') { renderError('Simulated failure for QA evidence.'); }
+else search();
 </script>
 </body>
 </html>
