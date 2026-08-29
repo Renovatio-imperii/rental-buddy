@@ -172,6 +172,11 @@
     .chip { font-family:var(--font-mono); font-size:9px; letter-spacing:.5px; padding:3px 7px; border-radius:999px;
       background:rgba(255,255,255,.05); border:1px solid var(--glass-border); color:var(--text-secondary);
       max-width:100%; overflow-wrap:anywhere; }
+    .restaurant-list { display:grid; gap:5px; margin-top:7px; }
+    .restaurant-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:baseline;
+      padding:5px 7px; border-radius:6px; background:rgba(255,143,163,.055); border:1px solid rgba(255,143,163,.14); }
+    .restaurant-row b { min-width:0; overflow-wrap:anywhere; font-size:11.5px; }
+    .restaurant-row span { white-space:nowrap; font-family:var(--font-mono); font-size:8.8px; color:#ff8fa3; }
     .reasons { margin:10px 0 0; padding-left:16px; font-size:12.2px; line-height:1.6; color:var(--text-secondary); }
     .reasons li { margin-bottom:4px; }
     .warnbox { margin-top:9px; padding:8px 10px; border-radius:8px; background:rgba(255,180,84,.09);
@@ -387,6 +392,7 @@ const dossierEl = document.querySelector('#dossier');
 const plotNote = document.querySelector('#plot-note');
 
 const state = { candidates: [], workplace: null, tracked: null };
+const restaurantLoads = new Map();
 let viewer = null;
 let sceneReady = false;
 let pendingRender = false;
@@ -804,14 +810,15 @@ const hasFix = it => Number.isFinite(it.latitude) && Number.isFinite(it.longitud
    returned without coordinates (shown, never silently dropped). */
 function amenityPoints(c) {
   const n = c.nearby || {};
+  const restaurants = c.restaurants || {};
   const verified = n.status === 'verified';
   const raw = {
     transit: verified ? (n.bus_stops || []) : [],
     mrt: verified ? (n.mrt_stations || []) : [],
     shops: verified ? (n.groceries || []) : [],
     schools: verified ? (n.schools || []) : [],
-    // The food lane ships its own status block; absent until that lane loads.
-    food: (c.restaurants || {}).status === 'verified' ? ((c.restaurants || {}).places || []) : [],
+    // `items` is the restaurant API contract; `places` keeps older artifacts loadable.
+    food: restaurants.status === 'verified' ? (restaurants.items || restaurants.places || []) : [],
   };
   const out = {};
   let skipped = 0;
@@ -863,8 +870,8 @@ function drawTransit() {
 
   for (const layer of AMENITY_LAYERS) {
     if (!layerOn[layer.key]) continue;
-    for (const item of points[layer.key] || []) {
-      contactEntities.push(viewer.entities.add({
+    for (const [index, item] of (points[layer.key] || []).entries()) {
+      const entity = {
         position: Cesium.Cartesian3.fromDegrees(item.longitude, item.latitude, 0),
         point: {
           pixelSize: layer.size,
@@ -873,7 +880,11 @@ function drawTransit() {
           outlineWidth: 1.5,
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
-        label: {
+      };
+      // Dense restaurant results keep every point, but only label the nearest
+      // five so 20–30 names do not collapse into an unreadable block.
+      if (layer.key !== 'food' || index < 5) {
+        entity.label = {
           text: layer.tag(item),
           font: '9px ui-monospace, monospace',
           fillColor: Cesium.Color.fromCssColorString(layer.colour),
@@ -885,8 +896,9 @@ function drawTransit() {
           // Labels would stack into noise from far out; the points stay visible.
           distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 4000),
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
-        },
-      }));
+        };
+      }
+      contactEntities.push(viewer.entities.add(entity));
     }
   }
 
@@ -1051,6 +1063,41 @@ function nearbyLayer(candidate) {
   return layer('pending', 'pending', 'Nearby', 'Bus, MRT, grocery, and school data not yet retrieved from a real source.');
 }
 
+function restaurantsLayer(candidate) {
+  const restaurants = candidate.restaurants || {};
+  const items = restaurants.items || restaurants.places || [];
+  if (restaurants.status === 'verified') {
+    const rows = items.slice(0, 10).map(item => {
+      const rating = Number.isFinite(item.rating) ? ` · ${item.rating.toFixed(1)} provider rating` : '';
+      return `<div class="restaurant-row"><b>${escapeHtml(item.name)}</b>` +
+        `<span>${escapeHtml(String(item.straight_line_distance_m))}m*${escapeHtml(rating)}</span></div>`;
+    }).join('');
+    const more = items.length > 10 ? `<span class="prov">+${items.length - 10} more points in the Food layer</span>` : '';
+    const ranking = restaurants.ranking_semantics === 'provider_rating'
+      ? 'ranked by the provider rating'
+      : 'nearest named food places; not a quality ranking';
+    const stale = restaurants.cache_state === 'stale'
+      ? ' · cached result shown because refresh failed' : '';
+    const vintage = restaurants.data_vintage
+      ? ` · countrywide snapshot ${checkedAt(restaurants.data_vintage).replace(' · checked ', '')}` : '';
+    return layer('verified', `${items.length} sourced`, 'Restaurants',
+      rows ? `<div class="restaurant-list">${rows}</div>${more}` : 'No named food places found in the search radius.',
+      `${restaurants.attribution || restaurants.provider || 'places provider'}${checkedAt(restaurants.checked_at)}` +
+      `${vintage} · ${ranking} · *straight-line distance, not walking time${stale}`);
+  }
+  if (restaurants.status === 'loading') {
+    return layer('pending', 'acquiring', 'Restaurants',
+      'Looking up up to 30 sourced food places around this property.');
+  }
+  if (restaurants.status === 'unresolved') {
+    return layer('unresolved', 'unresolved', 'Restaurants',
+      `Restaurant lookup failed (${escapeHtml(restaurants.reason || 'provider unavailable')}). No points were invented.`,
+      `${restaurants.provider || 'restaurant provider'}${checkedAt(restaurants.checked_at)}`);
+  }
+  return layer('pending', 'pending', 'Restaurants',
+    'Restaurant discovery starts automatically from this property’s verified address.');
+}
+
 function availabilityLayer(candidate) {
   const a = candidate.availability || {};
   if (a.status === 'verified') {
@@ -1075,7 +1122,8 @@ function pips(candidate) {
   const cm = candidate.commute || {};
   const commutePip = cm.status === 'verified' ? (cm.within_limit === false ? 'warn' : 'ok') : grade(cm.status);
   return [grade((candidate.location || {}).status), commutePip,
-          grade((candidate.nearby || {}).status), grade((candidate.availability || {}).status)]
+          grade((candidate.nearby || {}).status), grade((candidate.restaurants || {}).status),
+          grade((candidate.availability || {}).status)]
     .map(k => `<div class="pip ${k}"></div>`).join('');
 }
 
@@ -1100,7 +1148,7 @@ function renderContacts() {
       <p class="contact-name">${escapeHtml(candidate.building)}</p>
       <p class="contact-sub">D${escapeHtml(candidate.district || '—')} · ${escapeHtml(String(candidate.unit_profile.size_sqft))} sqft · ${escapeHtml(String(candidate.unit_profile.bedrooms))}br · ${money(candidate.rental_evidence.fair_rent_expected)}</p>
       <p class="contact-sub">${sub}</p>
-      <div class="contact-bar" title="position · commute · nearby · availability">${pips(candidate)}</div>
+      <div class="contact-bar" title="position · commute · nearby · restaurants · availability">${pips(candidate)}</div>
     </button>`;
   }).join('');
 
@@ -1138,6 +1186,7 @@ function renderDossier() {
     ${locationLayer(candidate)}
     ${commuteLayer(candidate)}
     ${nearbyLayer(candidate)}
+    ${restaurantsLayer(candidate)}
     ${availabilityLayer(candidate)}
     <ul class="reasons">${(candidate.reasons || []).map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
     ${(candidate.warnings || []).length ? `<div class="warnbox">Check: ${candidate.warnings.map(escapeHtml).join(' · ')}</div>` : ''}
@@ -1150,7 +1199,10 @@ function track(i) {
   renderContacts();
   renderDossier();
   syncScene(false);
-  if (state.tracked !== null) flyToContact(state.tracked);
+  if (state.tracked !== null) {
+    flyToContact(state.tracked);
+    void ensureRestaurants(state.tracked);
+  }
 }
 
 /* ---------- scene state note ---------- */
@@ -1190,6 +1242,123 @@ function deriveWorkplace(data) {
   return null;
 }
 
+/* ---------- on-demand restaurant discovery ---------- */
+/* ---------- packaged amenity snapshots ----------
+   Bus stops, rail stations, shops, and schools come from datasets packaged with
+   the repository, so the layers fill in even though the sandbox has no outbound
+   internet. A live enrichment run already carries this data, and is never
+   overwritten by a snapshot. */
+const amenityLoads = new Map();
+
+async function ensureAmenities(index) {
+  const candidate = state.candidates[index];
+  if (!candidate) return;
+  const nearby = candidate.nearby || {};
+  if (nearby.status === 'verified' || nearby.status === 'unresolved') return;
+  if (amenityLoads.has(candidate)) return amenityLoads.get(candidate);
+
+  const params = new URLSearchParams({
+    project: candidate.normalized_building || candidate.building,
+    radius_m: '1000',
+    limit: '5',
+  });
+  const pending = (async () => {
+    try {
+      const response = await fetch(`/api/amenities?${params}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Amenity lookup failed (HTTP ${response.status})`);
+      candidate.nearby = data.nearby || { status:'unresolved', reason:'empty_response' };
+      // The snapshot also resolves the building, so a property with no live
+      // geocode can still be placed on the map.
+      if ((candidate.location || {}).status !== 'verified' && (data.location || {}).status === 'verified') {
+        candidate.location = data.location;
+      }
+    } catch (error) {
+      candidate.nearby = { status:'unresolved', provider:'packaged_snapshots',
+        reason:String(error.message || error) };
+    } finally {
+      amenityLoads.delete(candidate);
+      renderContacts();
+      if (state.candidates[state.tracked] === candidate) {
+        renderDossier();
+        renderLayerToggles();
+      }
+      syncScene(false);
+    }
+  })();
+  amenityLoads.set(candidate, pending);
+  return pending;
+}
+
+async function hydrateAmenities(candidates = state.candidates.slice()) {
+  for (const candidate of candidates) {
+    const index = state.candidates.indexOf(candidate);
+    if (index >= 0) await ensureAmenities(index);
+  }
+}
+
+async function ensureRestaurants(index) {
+  const candidate = state.candidates[index];
+  if (!candidate) return;
+  const existing = candidate.restaurants || {};
+  if (existing.status === 'verified' || existing.status === 'unresolved') return;
+  if (restaurantLoads.has(candidate)) return restaurantLoads.get(candidate);
+
+  const location = candidate.location || {};
+  if (location.status !== 'verified') {
+    candidate.restaurants = { status:'unresolved', provider:'restaurant_discovery',
+      reason:'project_location_unresolved', items:[] };
+    renderContacts();
+    if (state.candidates[state.tracked] === candidate) {
+      renderDossier();
+      syncScene(false);
+    }
+    return;
+  }
+
+  candidate.restaurants = { status:'loading', provider:'restaurant_discovery', items:[] };
+  renderContacts();
+  if (state.candidates[state.tracked] === candidate) {
+    renderDossier();
+    renderLayerToggles();
+  }
+
+  const params = new URLSearchParams({
+    project: candidate.normalized_building || candidate.building,
+    radius_m: '1500',
+    limit: '30',
+  });
+  const pending = (async () => {
+    try {
+      const response = await fetch(`/api/restaurants?${params}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Restaurant lookup failed (HTTP ${response.status})`);
+      candidate.restaurants = data.restaurants || { status:'unresolved', provider:'restaurant_discovery',
+        reason:'empty_provider_response', items:[] };
+    } catch (error) {
+      candidate.restaurants = { status:'unresolved', provider:'restaurant_discovery',
+        reason:String(error.message || error), items:[] };
+    } finally {
+      restaurantLoads.delete(candidate);
+      renderContacts();
+      if (state.candidates[state.tracked] === candidate) {
+        renderDossier();
+        syncScene(false);
+      }
+    }
+  })();
+  restaurantLoads.set(candidate, pending);
+  return pending;
+}
+
+async function hydrateRestaurants(candidates = state.candidates.slice()) {
+  // Sequential requests enrich every result without bursting the places provider.
+  for (const candidate of candidates) {
+    const index = state.candidates.indexOf(candidate);
+    if (index >= 0) await ensureRestaurants(index);
+  }
+}
+
 /* ---------- render pipeline ---------- */
 function renderResult(data, sourceNote) {
   state.candidates = data.candidates || [];
@@ -1206,6 +1375,7 @@ function renderResult(data, sourceNote) {
   renderPlotNote();
   renderLayerToggles();
   syncScene(true);
+  void hydrateAmenities().then(hydrateRestaurants);
 }
 
 function renderLoading() {

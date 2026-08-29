@@ -1,0 +1,8 @@
+[out:json][timeout:180];
+(
+  nwr["leisure"="fitness_centre"](1.13,103.59,1.48,104.10);
+  nwr["amenity"="dojo"](1.13,103.59,1.48,104.10);
+  nwr["sport"~"^(fitness|yoga|pilates|boxing|martial_arts|kickboxing|crossfit|weightlifting|bodybuilding|aerobics|dance|cycling)$",i](1.13,103.59,1.48,104.10);
+  nwr["leisure"="dance"](1.13,103.59,1.48,104.10);
+);
+out center tags meta;

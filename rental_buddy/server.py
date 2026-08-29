@@ -21,6 +21,8 @@ from .lifestyle import (
     describe_filters,
     parse_preferences,
 )
+from .places_store import amenities_for_project
+from .restaurant_store import discover_for_project
 
 
 class RentalBuddyHandler(BaseHTTPRequestHandler):
@@ -107,6 +109,30 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                 # The interface reads filter definitions rather than restating them.
                 self._send_json({"filters": describe_filters(), "unknown_policies": list(UNKNOWN_POLICIES)})
                 return
+            if parsed.path == "/api/amenities":
+                # Bus, rail, shops, and schools from the packaged snapshots, so the
+                # map works inside the sandbox, which has no outbound internet.
+                query = parse_qs(parsed.query)
+                project = str(query.get("project", [""])[0]).strip()
+                if not project:
+                    raise ValueError("project is required")
+                self._send_json(amenities_for_project(
+                    project,
+                    radius_m=float(query.get("radius_m", [1000])[0]),
+                    limit=int(query.get("limit", [5])[0]),
+                ))
+                return
+            if parsed.path == "/api/restaurants":
+                query = parse_qs(parsed.query)
+                project = str(query.get("project", [""])[0]).strip()
+                if not project:
+                    raise ValueError("project is required")
+                self._send_json(discover_for_project(
+                    project,
+                    radius_m=int(query.get("radius_m", [1500])[0]),
+                    limit=int(query.get("limit", [30])[0]),
+                ))
+                return
             self.send_error(HTTPStatus.NOT_FOUND)
         except (ValueError, BoardError, FileNotFoundError) as exc:
             self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
@@ -163,7 +189,7 @@ def main() -> None:
     args = parser.parse_args()
     server = ThreadingHTTPServer((args.host, args.port), RentalBuddyHandler)
     print(f"Rental Buddy listening on http://{args.host}:{args.port}")
-    print("Health: /api/health | Recommendations: /api/recommendations | Board: /api/board")
+    print("Health: /api/health | Recommendations: /api/recommendations | Restaurants: /api/restaurants | Board: /api/board")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

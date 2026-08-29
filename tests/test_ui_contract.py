@@ -87,6 +87,25 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("function filterEvaluationBlock", self.html)
         self.assertIn("no evidence", self.html)
         self.assertIn("not that the property fell short", self.html)
+    def test_restaurants_load_into_the_cesium_food_layer(self) -> None:
+        self.assertIn("function ensureRestaurants", self.html)
+        self.assertIn("function hydrateRestaurants", self.html)
+        self.assertIn("/api/restaurants?", self.html)
+        self.assertIn("restaurantLoads", self.html)
+        self.assertIn("restaurants.items || restaurants.places || []", self.html)
+        self.assertIn("Cesium.Cartesian3.fromDegrees(item.longitude, item.latitude, 0)", self.html)
+        self.assertIn("Number.isFinite(it.latitude) && Number.isFinite(it.longitude)", self.html)
+        self.assertIn("layer.key !== 'food' || index < 5", self.html)
+
+    def test_restaurant_dossier_preserves_truth_and_provenance(self) -> None:
+        lowered = self.html.lower()
+        self.assertIn("function restaurantslayer", lowered)
+        self.assertIn("not a quality ranking", lowered)
+        self.assertIn("straight-line distance, not walking time", lowered)
+        self.assertIn("no points were invented", lowered)
+        self.assertIn("cached result shown because refresh failed", lowered)
+        self.assertIn("countrywide snapshot", lowered)
+        self.assertNotIn("best restaurants", lowered)
 
     def test_mobile_breakpoints_present(self) -> None:
         self.assertIn("@media (max-width:900px)", self.html)

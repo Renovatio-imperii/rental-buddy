@@ -83,6 +83,7 @@
           },
           "commute": {"$ref": "#/$defs/enrichmentState"},
           "nearby": {"type": "object"},
+          "restaurants": {"$ref": "#/$defs/enrichmentState"},
           "availability": {"$ref": "#/$defs/enrichmentState"},
           "reasons": {"type": "array", "items": {"type": "string"}},
           "warnings": {"type": "array", "items": {"type": "string"}}
@@ -104,4 +105,3 @@
   },
   "additionalProperties": false
 }
-
