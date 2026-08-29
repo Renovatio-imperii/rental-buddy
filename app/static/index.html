@@ -586,16 +586,21 @@ async function loadBuildings(lon, lat) {
     const height = osmHeight(element.tags || {});
     if (height) extruded++; else flat++;
 
+    // A recorded height is drawn as glass massing: enough to read the skyline,
+    // sheer enough to leave the imagery underneath visible. A footprint with no
+    // recorded height gets an outline only — drawing it filled would imply a
+    // mass the source never stated.
     buildingEntities.push(viewer.entities.add({
       polygon: {
         hierarchy: new Cesium.PolygonHierarchy(positions),
+        fill: Boolean(height),
         material: height
-          ? Cesium.Color.fromCssColorString(bandFor(height.metres)).withAlpha(0.58)
-          : Cesium.Color.fromCssColorString('#0b2029').withAlpha(0.3),
+          ? Cesium.Color.fromCssColorString(bandFor(height.metres)).withAlpha(0.2)
+          : Cesium.Color.TRANSPARENT,
         outline: true,
-        outlineColor: Cesium.Color.fromCssColorString('#4fd8ef').withAlpha(height ? 0.5 : 0.22),
+        outlineColor: Cesium.Color.fromCssColorString('#4fd8ef').withAlpha(height ? 0.45 : 0.3),
         extrudedHeight: height ? height.metres : undefined,
-        closeTop: true,
+        closeTop: Boolean(height),
         perPositionHeight: false,
       },
       description: height ? `OSM ${height.source}` : 'OSM footprint, height not recorded',
@@ -603,9 +608,16 @@ async function loadBuildings(lon, lat) {
   }
 
   hud.textContent = elements.length
-    ? `${extruded} EXTRUDED · ${flat} HEIGHT UNKNOWN`
+    ? `${extruded} MASSED · ${flat} FOOTPRINT ONLY (NO HEIGHT)`
     : 'NONE IN RADIUS';
   buildingBusy = false;
+}
+
+function dropOwnExtrusions(label) {
+  clearBuildings();
+  buildingKey = null;
+  const hud = document.querySelector('#hud-buildings');
+  if (hud) hud.textContent = label;
 }
 
 /* Google Photorealistic 3D Tiles, only when the server reports a configured
@@ -628,6 +640,9 @@ async function attachPhotorealistic() {
       // and the draped raster would z-fight through it at street level.
       viewer.scene.globe.show = false;
       googleTileset = tileset;
+      // Photogrammetry already contains the real buildings; anything this page
+      // extruded itself would sit inside that mesh as duplicate blocks.
+      dropOwnExtrusions('GOOGLE PHOTOREALISTIC MESH');
       document.querySelector('#hud-imagery').textContent = 'GOOGLE PHOTOREALISTIC 3D';
       return;
     } catch (error) {
@@ -642,6 +657,7 @@ async function attachPhotorealistic() {
       const buildings = await Cesium.createOsmBuildingsAsync();
       viewer.scene.primitives.add(buildings);
       ionBuildings = buildings;
+      dropOwnExtrusions('CESIUM ION OSM BUILDINGS');
       document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · ION OSM BUILDINGS';
       return;
     } catch (error) {

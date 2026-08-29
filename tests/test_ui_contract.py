@@ -132,3 +132,20 @@ class AmenityFocusTests(unittest.TestCase):
 
     def test_focus_clears_when_another_property_is_selected(self) -> None:
         self.assertIn("A pinned amenity belongs to the property it was opened from.", self.html)
+
+
+class BuildingMassingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = INDEX.read_text(encoding="utf-8")
+
+    def test_footprints_without_a_height_are_not_filled(self) -> None:
+        # Filling them would imply mass the source never recorded.
+        self.assertIn("fill: Boolean(height)", self.html)
+        self.assertIn("closeTop: Boolean(height)", self.html)
+        self.assertIn("FOOTPRINT ONLY (NO HEIGHT)", self.html)
+
+    def test_a_real_3d_source_drops_the_page_extrusions(self) -> None:
+        self.assertIn("function dropOwnExtrusions", self.html)
+        self.assertIn("dropOwnExtrusions('GOOGLE PHOTOREALISTIC MESH')", self.html)
+        self.assertIn("dropOwnExtrusions('CESIUM ION OSM BUILDINGS')", self.html)
