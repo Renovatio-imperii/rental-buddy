@@ -101,10 +101,9 @@
       text-transform:uppercase; padding:6px 10px; white-space:nowrap; transition:border-color .15s,color .15s; }
     .ctl:hover { border-color:var(--accent); color:var(--accent); }
     .ctl.on { border-color:var(--accent); color:var(--accent); background:var(--accent-dim); }
-    .ctl-sep { width:1px; align-self:stretch; background:var(--glass-border); margin:0 3px; }
 
     /* amenity layer toggles sit just above the flight controls */
-    .controls-layers { bottom:58px; }
+    .controls-layers { bottom:12px; }   /* the flight controls that sat below are gone */
     .ctl-hint { font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.1px;
       text-transform:uppercase; color:var(--text-dim); padding:6px 8px; white-space:nowrap; }
     .layer-ctl { display:inline-flex; align-items:center; gap:6px; }
@@ -311,7 +310,6 @@
       .readout { grid-template-columns:1fr; }
       .console { padding:10px; gap:9px; }
       .console label { flex:1 1 100%; }
-      .ctl-orbit { display:none; }
     }
   </style>
 </head>
@@ -362,14 +360,6 @@
 
     <div class="controls controls-layers" id="layer-toggles"></div>
 
-    <div class="controls">
-      <button class="ctl" type="button" id="ctl-fit">Fit shortlist</button>
-      <button class="ctl" type="button" id="ctl-tilt">Tilt</button>
-      <button class="ctl ctl-orbit" type="button" id="ctl-orbit">Orbit</button>
-      <div class="ctl-sep"></div>
-      <button class="ctl" type="button" id="ctl-north">North up</button>
-      <button class="ctl" type="button" id="ctl-top">Top down</button>
-    </div>
   </div>
 
     <aside class="rail rail-left">
@@ -461,7 +451,6 @@ const restaurantLoads = new Map();
 let viewer = null;
 let sceneReady = false;
 let pendingRender = false;
-let orbiting = false;
 let contactEntities = [];
 
 /* ---------- helpers ---------- */
@@ -553,7 +542,6 @@ async function buildScene() {
   });
 
   scene.postRender.addEventListener(updateCameraHud);
-  scene.canvas.addEventListener('pointerdown', () => setOrbit(false));
   // Terrain and imagery stream in after the camera has stopped moving, so on
   // demand there would be nothing left to ask for the frame that shows them.
   scene.globe.tileLoadProgressEvent.addEventListener(redraw);
@@ -804,14 +792,6 @@ function useFlatView() {
   const scene = document.querySelector('#hud-scene');
   if (scene) scene.textContent = '2D MAP';
   redraw();
-  for (const id of ['#ctl-tilt', '#ctl-orbit']) {
-    const control = document.querySelector(id);
-    if (control) {
-      control.disabled = true;
-      control.classList.remove('on');
-      control.title = 'Needs a 3D scene; none is available without a 3D building source';
-    }
-  }
 }
 
 function clearEntities() {
@@ -1189,23 +1169,6 @@ function updateCameraHud() {
     altitude > 1000 ? `${(altitude / 1000).toFixed(1)} KM` : `${Math.round(altitude)} M`);
   hudSet('hdg', '#hud-hdg', `${Math.round((Cesium.Math.toDegrees(camera().heading) + 360) % 360)}°`);
   hudSet('pitch', '#hud-pitch', `${Math.round(Cesium.Math.toDegrees(camera().pitch))}°`);
-}
-
-const ORBIT_RADIANS_PER_SECOND = 0.096;
-let orbitLastFrame = 0;
-function setOrbit(on) {
-  orbiting = on;
-  document.querySelector('#ctl-orbit').classList.toggle('on', on);
-  if (on) { orbitLastFrame = 0; requestAnimationFrame(orbitStep); }
-}
-// Turned by elapsed time, not by frame, so the orbit runs at one speed whether
-// the display refreshes at 60 Hz or 120 Hz.
-function orbitStep(now) {
-  if (!orbiting || !viewer) return;
-  const elapsed = orbitLastFrame ? Math.min((now - orbitLastFrame) / 1000, 0.1) : 0;
-  orbitLastFrame = now;
-  if (elapsed) camera().rotateRight(ORBIT_RADIANS_PER_SECOND * elapsed);
-  requestAnimationFrame(orbitStep);
 }
 
 /* ---------- evidence layers ---------- */
@@ -1967,17 +1930,6 @@ document.querySelector('#mic-button').addEventListener('click', () => {
 });
 
 /* ---------- flight controls ---------- */
-document.querySelector('#ctl-fit').addEventListener('click', () => fitContacts());
-document.querySelector('#ctl-tilt').addEventListener('click', () => {
-  if (!viewer) return;
-  const pitched = Cesium.Math.toDegrees(camera().pitch) > -55;
-  fitContacts(pitched ? -88 : -32);
-});
-document.querySelector('#ctl-north').addEventListener('click', () => {
-  fitContacts(Cesium.Math.toDegrees(camera().pitch), 0);
-});
-document.querySelector('#ctl-top').addEventListener('click', () => fitContacts(-90));
-document.querySelector('#ctl-orbit').addEventListener('click', () => setOrbit(!orbiting));
 
 window.addEventListener('resize', () => { if (viewer) { viewer.resize(); redraw(); } });
 

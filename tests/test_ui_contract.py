@@ -163,8 +163,15 @@ class SceneModeTests(unittest.TestCase):
         # The extrusion path must bail out when the scene is not 3D.
         self.assertIn("if (!sceneIs3D) {", self.html)
 
-    def test_3d_only_controls_are_disabled_in_the_flat_view(self) -> None:
-        self.assertIn("Needs a 3D scene; none is available without a 3D building source", self.html)
+    def test_camera_navigation_has_no_button_bar(self) -> None:
+        # Mouse drag, scroll and right-drag already navigate the scene, and the
+        # voice layer will cover the rest, so the flight controls were removed.
+        for control in ("ctl-fit", "ctl-tilt", "ctl-orbit", "ctl-north", "ctl-top"):
+            self.assertNotIn(control, self.html, f"{control} button should be gone")
+        self.assertNotIn("setOrbit", self.html)
+        # The programmatic camera moves the app itself relies on must remain.
+        self.assertIn("function fitContacts", self.html)
+        self.assertIn("function flyToContact", self.html)
 
     def test_mic_affordance_is_labelled_inactive(self) -> None:
         # A control that looks like working voice but is not is a forbidden output.
