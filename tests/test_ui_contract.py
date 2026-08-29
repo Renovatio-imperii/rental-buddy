@@ -95,7 +95,7 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("restaurants.items || restaurants.places || []", self.html)
         self.assertIn("Cesium.Cartesian3.fromDegrees(item.longitude, item.latitude, 0)", self.html)
         self.assertIn("Number.isFinite(it.latitude) && Number.isFinite(it.longitude)", self.html)
-        self.assertIn("layer.key !== 'food' || index < 5", self.html)
+        self.assertIn("!['food','schools'].includes(layer.key) || index < 5", self.html)
 
     def test_restaurant_dossier_preserves_truth_and_provenance(self) -> None:
         lowered = self.html.lower()
@@ -106,6 +106,24 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("cached result shown because refresh failed", lowered)
         self.assertIn("countrywide snapshot", lowered)
         self.assertNotIn("best restaurants", lowered)
+
+    def test_schools_load_into_the_cesium_school_layer(self) -> None:
+        self.assertIn("function ensureSchools", self.html)
+        self.assertIn("function hydrateSchools", self.html)
+        self.assertIn("/api/schools?", self.html)
+        self.assertIn("schoolLoads", self.html)
+        self.assertIn("schools.items || []", self.html)
+        self.assertIn("schools: true", self.html)
+        self.assertIn("!['food','schools'].includes(layer.key) || index < 5", self.html)
+
+    def test_school_dossier_preserves_truth_and_provenance(self) -> None:
+        lowered = self.html.lower()
+        self.assertIn("function schoolslayer", lowered)
+        self.assertIn("not a quality, admission, or catchment ranking", lowered)
+        self.assertIn("straight-line distance, not walking or travel time", lowered)
+        self.assertIn("operational status not checked", lowered)
+        self.assertIn("no locations were invented", lowered)
+        self.assertNotIn("best schools", lowered)
 
     def test_mobile_breakpoints_present(self) -> None:
         self.assertIn("@media (max-width:900px)", self.html)

@@ -28,6 +28,7 @@ from .lifestyle import (
 from .adapters import nosana_voice
 from .places_store import amenities_for_project
 from .restaurant_store import discover_for_project
+from .school_store import schools_for_project
 
 
 class RentalBuddyHandler(BaseHTTPRequestHandler):
@@ -164,6 +165,17 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                 self._send_json(discover_for_project(
                     project,
                     radius_m=int(query.get("radius_m", [1500])[0]),
+                    limit=int(query.get("limit", [30])[0]),
+                ))
+                return
+            if parsed.path == "/api/schools":
+                query = parse_qs(parsed.query)
+                project = str(query.get("project", [""])[0]).strip()
+                if not project:
+                    raise ValueError("project is required")
+                self._send_json(schools_for_project(
+                    project,
+                    radius_m=int(query.get("radius_m", [3000])[0]),
                     limit=int(query.get("limit", [30])[0]),
                 ))
                 return
@@ -322,7 +334,7 @@ def main() -> None:
         print(f"Loaded from .env: {', '.join(loaded)}")
     server = ThreadingHTTPServer((args.host, args.port), RentalBuddyHandler)
     print(f"Rental Buddy listening on http://{args.host}:{args.port}")
-    print("Health: /api/health | Recommendations: /api/recommendations | Restaurants: /api/restaurants | Board: /api/board")
+    print("Health: /api/health | Recommendations: /api/recommendations | Schools: /api/schools | Restaurants: /api/restaurants | Board: /api/board")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
