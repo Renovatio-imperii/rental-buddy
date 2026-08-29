@@ -471,6 +471,8 @@ async function attachTerrain() {
    real. */
 const STOREY_METRES = 3.2;
 let buildingEntities = [];
+let googleTileset = null;
+let ionBuildings = null;
 let buildingKey = null;
 let buildingBusy = false;
 
@@ -500,6 +502,11 @@ function osmHeight(tags) {
 
 async function loadBuildings(lon, lat) {
   if (!viewer || !sceneReady || buildingBusy) return;
+  if (googleTileset || ionBuildings) {
+    document.querySelector('#hud-buildings').textContent =
+      googleTileset ? 'GOOGLE PHOTOREALISTIC MESH' : 'CESIUM ION OSM BUILDINGS';
+    return;
+  }
   const key = `${lon.toFixed(4)},${lat.toFixed(4)}`;
   if (key === buildingKey) return;
   buildingBusy = true;
@@ -566,21 +573,39 @@ async function attachPhotorealistic() {
     config = await response.json();
   } catch { /* config endpoint is optional */ }
 
-  if (!config.google_maps_api_key) {
-    document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · NO 3D KEY';
-    return;
+  // Best available wins: Google photogrammetry, then Cesium's tiled OSM
+  // buildings, then the Overpass extrusions this page builds itself.
+  if (config.google_maps_api_key) {
+    try {
+      Cesium.GoogleMaps.defaultApiKey = config.google_maps_api_key;
+      const tileset = await Cesium.createGooglePhotorealistic3DTileset();
+      viewer.scene.primitives.add(tileset);
+      // Real photogrammetry carries its own terrain and imagery at every level,
+      // and the draped raster would z-fight through it at street level.
+      viewer.scene.globe.show = false;
+      googleTileset = tileset;
+      document.querySelector('#hud-imagery').textContent = 'GOOGLE PHOTOREALISTIC 3D';
+      return;
+    } catch (error) {
+      document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · 3D TILES FAILED';
+      console.warn('photorealistic 3d tiles unavailable', error);
+    }
   }
-  try {
-    Cesium.GoogleMaps.defaultApiKey = config.google_maps_api_key;
-    const tileset = await Cesium.createGooglePhotorealistic3DTileset();
-    viewer.scene.primitives.add(tileset);
-    // Real photogrammetry replaces the draped raster entirely.
-    viewer.scene.globe.show = false;
-    document.querySelector('#hud-imagery').textContent = 'GOOGLE PHOTOREALISTIC 3D';
-  } catch (error) {
-    document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · 3D TILES FAILED';
-    console.warn('photorealistic 3d tiles unavailable', error);
+
+  if (config.cesium_ion_token) {
+    try {
+      Cesium.Ion.defaultAccessToken = config.cesium_ion_token;
+      const buildings = await Cesium.createOsmBuildingsAsync();
+      viewer.scene.primitives.add(buildings);
+      ionBuildings = buildings;
+      document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · ION OSM BUILDINGS';
+      return;
+    } catch (error) {
+      console.warn('cesium ion osm buildings unavailable', error);
+    }
   }
+
+  document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · NO 3D KEY';
 }
 
 function clearEntities() {

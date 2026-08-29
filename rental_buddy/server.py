@@ -64,9 +64,12 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                 # repository. Google's 3D Tiles are fetched by the browser, so the
                 # key is necessarily visible to it: restrict it by HTTP referrer.
                 key = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
+                ion = os.getenv("CESIUM_ION_TOKEN", "").strip()
                 self._send_json({
                     "google_maps_api_key": key,
                     "photorealistic_3d": bool(key),
+                    "cesium_ion_token": ion,
+                    "ion_buildings": bool(ion),
                 })
                 return
             if parsed.path == "/api/board":
