@@ -1,0 +1,72 @@
+{
+  "sponsor": "Nosana",
+  "captured_at": "2026-08-29T06:58:09Z",
+  "deployment": {
+    "endpoint": "https://56j8mz\u2026redacted\u2026.node.k8s.prd.nos.ci",
+    "service": "Ollama, OpenAI-compatible API",
+    "model": "gemma4:e2b",
+    "parameter_size": "5.1B",
+    "model_bytes_on_node": 7200000000,
+    "note": "The node is a language service, not speech-to-text: a request to /v1/audio/transcriptions is rejected with \"model 'Systran/faster-whisper-small' not found\". Speech-to-text therefore runs in the browser and Nosana does the language interpretation."
+  },
+  "call_path": {
+    "from": "browser",
+    "reason": "The Daytona sandbox has no outbound route to node.k8s.prd.nos.ci; the node requires no credential, so nothing secret is exposed by calling it directly.",
+    "cors": "preflight 204, access-control-allow-origin echoes the requesting origin"
+  },
+  "latency": {
+    "cold_start_seconds": 74.0,
+    "cold_start_note": "First call after deployment loads the model into VRAM. Measured once.",
+    "warm_seconds_observed": [
+      2.05,
+      2.14
+    ]
+  },
+  "runs": [
+    {
+      "spoken_transcript": "looking for somewhere around three and a half thousand a month, minimum 600 square feet, two bedrooms, near SGInnovate, no more than 20 minutes",
+      "elapsed_ms": 1956,
+      "model_reported": "gemma4:e2b",
+      "usage": {
+        "prompt_tokens": 135,
+        "completion_tokens": 186,
+        "total_tokens": 321
+      },
+      "extracted_fields": {
+        "monthly_budget": 3500,
+        "minimum_sqft": 600,
+        "bedrooms": 2,
+        "workplace": "SGInnovate",
+        "maximum_commute_minutes": 20
+      }
+    },
+    {
+      "spoken_transcript": "two bedroom under four thousand close to Raffles Place, half an hour commute is fine",
+      "elapsed_ms": 2484,
+      "model_reported": "gemma4:e2b",
+      "usage": {
+        "prompt_tokens": 117,
+        "completion_tokens": 361,
+        "total_tokens": 478
+      },
+      "extracted_fields": {
+        "monthly_budget": 4000,
+        "bedrooms": 2,
+        "workplace": "Raffles Place",
+        "maximum_commute_minutes": 30
+      }
+    },
+    {
+      "spoken_transcript": "show me something nice",
+      "elapsed_ms": 2166,
+      "model_reported": "gemma4:e2b",
+      "usage": {
+        "prompt_tokens": 104,
+        "completion_tokens": 265,
+        "total_tokens": 369
+      },
+      "extracted_fields": {}
+    }
+  ],
+  "truth_handling": "The model only ever re-states fields from the user's own sentence. Values are validated against ranges before use, unknown keys are dropped, and the user confirms the chips before any search runs. No rent, commute, or availability figure is ever produced by the model."
+}

@@ -99,6 +99,9 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                     # configured. No endpoint means the mic stays visibly off
                     # rather than looking functional and failing on click.
                     "voice_configured": nosana_voice.is_configured(),
+                    # The browser calls the Nosana language endpoint itself: the
+                    # sandbox has no route to it, and the node needs no credential.
+                    "nosana": nosana_voice.browser_config(),
                 })
                 return
             if parsed.path == "/api/voice/health":

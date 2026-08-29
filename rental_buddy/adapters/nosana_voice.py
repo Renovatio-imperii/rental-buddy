@@ -88,6 +88,47 @@ def is_configured() -> bool:
     return bool(endpoint())
 
 
+# --- Nosana language endpoint -------------------------------------------------
+#
+# The deployed Nosana node runs Ollama with an OpenAI-compatible API, not a
+# speech service: a transcription request there is rejected with
+# "model 'Systran/faster-whisper-small' not found". Speech-to-text therefore
+# happens in the browser, and Nosana does the language work it can actually do —
+# turning a spoken sentence into the search fields.
+#
+# The Daytona sandbox has no outbound route to the node, so the browser calls it
+# directly. These helpers exist to hand the browser a configured endpoint rather
+# than hard-coding one in the page, and to describe the deployment for evidence.
+
+def language_endpoint() -> str:
+    return os.getenv("NOSANA_ENDPOINT", "").strip().rstrip("/")
+
+
+def language_model() -> str:
+    return os.getenv("NOSANA_MODEL", "").strip()
+
+
+def language_is_configured() -> bool:
+    return bool(language_endpoint() and language_model())
+
+
+def browser_config() -> dict[str, Any]:
+    """What the page needs to call Nosana itself, plus how to behave without it.
+
+    No credential is included: the node is called unauthenticated, so nothing
+    secret reaches the browser. If the endpoint is unset the page keeps voice
+    visibly off instead of appearing to work.
+    """
+    return {
+        "endpoint": language_endpoint(),
+        "model": language_model(),
+        "deployment_id": deployment_id(),
+        "configured": language_is_configured(),
+        "chat_path": "/v1/chat/completions",
+        "timeout_seconds": timeout_seconds(),
+    }
+
+
 def _multipart(audio: bytes, content_type: str, filename: str) -> tuple[bytes, str]:
     """Build one multipart body by hand; the project ships no requests library."""
     boundary = f"----RentalBuddyVoice{uuid.uuid4().hex}"

@@ -280,3 +280,61 @@ class MapCommandTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FactGuardTests(unittest.TestCase):
+    """The guard is what makes a language model safe to put in front of a search."""
+
+    SPOKEN = ("My budget is thirty-five hundred dollars, I need at least six hundred "
+              "square feet near SGInnovate, under twenty minutes")
+
+    def test_a_faithful_proposal_is_accepted(self) -> None:
+        # This is the real reply gemma4:e2b returned for this sentence.
+        guard = voice.verify_proposal(self.SPOKEN, {
+            "monthly_budget": 3500, "minimum_sqft": 600, "bedrooms": None,
+            "workplace": "SGInnovate", "maximum_commute_minutes": 20,
+            "building": None, "amenities": [],
+        })
+        self.assertEqual(guard["rejected"], [])
+        self.assertEqual(guard["accepted"]["monthly_budget"], 3500)
+        self.assertEqual(guard["accepted"]["workplace"], "SGInnovate")
+
+    def test_a_number_nobody_said_is_rejected(self) -> None:
+        guard = voice.verify_proposal(self.SPOKEN, {"monthly_budget": 5000})
+        self.assertIsNone(guard["accepted"]["monthly_budget"])
+        self.assertEqual(guard["rejected"][0]["reason"], "number_not_spoken")
+
+    def test_an_invented_workplace_is_rejected(self) -> None:
+        guard = voice.verify_proposal(self.SPOKEN, {"workplace": "Raffles Place"})
+        self.assertIsNone(guard["accepted"]["workplace"])
+        self.assertEqual(guard["rejected"][0]["reason"], "not_in_transcript")
+
+    def test_an_amenity_nobody_asked_for_is_rejected(self) -> None:
+        guard = voice.verify_proposal("show me gyms nearby", {"amenities": ["fitness", "school"]})
+        self.assertEqual(guard["amenity_layers"], ["fitness"])
+        self.assertEqual(guard["rejected"][0]["field"], "amenities")
+
+    def test_a_building_nobody_named_never_moves_the_map(self) -> None:
+        guard = voice.verify_proposal("find me something cheap", {"building": "Marina One Residences"})
+        self.assertEqual(guard["building_matches"], [])
+        self.assertEqual(guard["rejected"][0]["reason"], "not_in_transcript")
+
+    def test_rules_still_answer_when_the_model_gives_nothing(self) -> None:
+        command = voice.merge_with_rules(self.SPOKEN, None)
+        self.assertEqual(command["rental_filters"]["monthly_budget"], 3500)
+        self.assertEqual(command["field_sources"]["monthly_budget"], "rules")
+
+    def test_a_hallucination_cannot_survive_the_merge(self) -> None:
+        command = voice.merge_with_rules(self.SPOKEN, {"monthly_budget": 9000, "bedrooms": 3})
+        # The rules found 3500; neither 9000 nor an unspoken bedroom count stands.
+        self.assertEqual(command["rental_filters"]["monthly_budget"], 3500)
+        self.assertIsNone(command["rental_filters"]["bedrooms"])
+        reasons = {item["reason"] for item in command["model_rejections"]}
+        self.assertEqual(reasons, {"number_not_spoken"})
+
+    def test_the_model_can_win_where_the_rules_are_silent(self) -> None:
+        # Phrasing the regexes do not cover, with a number that was genuinely said.
+        spoken = "I can go as high as 4200 for the right place"
+        command = voice.merge_with_rules(spoken, {"monthly_budget": 4200})
+        self.assertEqual(command["rental_filters"]["monthly_budget"], 4200)
+        self.assertEqual(command["field_sources"]["monthly_budget"], "nosana")
