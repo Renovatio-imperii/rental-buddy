@@ -1,0 +1,206 @@
+"""Offline tests for the live enrichment adapters.
+
+No test performs a network call: HTTP is stubbed with canned provider responses
+so the truth rules (verified vs unresolved, no invented facts) are enforced in CI.
+"""
+
+from __future__ import annotations
+
+import unittest
+from unittest import mock
+
+from rental_buddy.adapters import amenities, geocoding, onemap, osrm, oxylabs
+from rental_buddy.adapters.enrich import enrich_candidate, enrich_result
+from rental_buddy.adapters.http import AdapterHTTPError
+from rental_buddy.adapters.routing import RouteRequest, route_is_within_limit
+
+ROUTE = RouteRequest(1.30, 103.78, 1.29, 103.85)
+
+
+def _candidate() -> dict:
+    return {
+        "candidate_id": "rent-estimate-1",
+        "building": "TEST TOWERS",
+        "rental_evidence": {"fair_rent_expected": 3200, "source_type": "historical_signed_rent_underwriting"},
+        "commute": {"status": "not_enriched", "workplace": "SGInnovate", "maximum_minutes": 20,
+                    "minutes": None, "mode": None, "source": None},
+        "nearby": {"status": "not_enriched", "bus_stops": [], "mrt_stations": [], "groceries": [], "schools": []},
+        "availability": {"status": "not_checked", "active_listing_count": None, "checked_at": None, "source": None},
+        "reasons": [],
+        "warnings": [],
+    }
+
+
+def _verified_geocode(query: str) -> dict:
+    return {"status": "verified", "provider": "test", "source": "test://geocode", "checked_at": "t",
+            "latitude": 1.30, "longitude": 103.78, "payload": {}, "query": query}
+
+
+class RouteLimitTests(unittest.TestCase):
+    def test_unresolved_route_is_never_a_verdict(self) -> None:
+        self.assertIsNone(route_is_within_limit({"status": "unresolved"}, 20))
+        self.assertIsNone(route_is_within_limit({"status": "verified", "duration_minutes": None}, 20))
+
+    def test_verified_route_enforces_limit(self) -> None:
+        self.assertTrue(route_is_within_limit({"status": "verified", "duration_minutes": 19.0}, 20))
+        self.assertFalse(route_is_within_limit({"status": "verified", "duration_minutes": 21.0}, 20))
+
+
+class OsrmTests(unittest.TestCase):
+    def test_parses_real_shaped_response(self) -> None:
+        canned = {"code": "Ok", "routes": [{"duration": 1156.9, "distance": 12564.3}]}
+        with mock.patch.object(osrm, "get_json", return_value=canned):
+            result = osrm.route(ROUTE, mode="driving")
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["duration_minutes"], 19.3)
+        self.assertEqual(result["mode"], "driving")
+        self.assertEqual(result["payload"]["distance_km"], 12.56)
+
+    def test_network_failure_is_unresolved(self) -> None:
+        with mock.patch.object(osrm, "get_json", side_effect=AdapterHTTPError("timeout")):
+            result = osrm.route(ROUTE)
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "timeout")
+
+    def test_no_route_is_unresolved_not_false(self) -> None:
+        with mock.patch.object(osrm, "get_json", return_value={"code": "NoRoute", "routes": []}):
+            result = osrm.route(ROUTE)
+        self.assertEqual(result["status"], "unresolved")
+
+
+class OneMapTests(unittest.TestCase):
+    def test_missing_credentials_is_unresolved(self) -> None:
+        with mock.patch.dict("os.environ", {}, clear=True):
+            onemap._token_cache.clear()
+            result = onemap.public_transport_route(ROUTE)
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "missing_credentials")
+
+    def test_parses_itinerary(self) -> None:
+        canned = {"plan": {"itineraries": [{"duration": 1800, "transfers": 1, "walkDistance": 400}]}}
+        with mock.patch.dict("os.environ", {"ONEMAP_TOKEN": "tok"}), \
+                mock.patch.object(onemap, "get_json", return_value=canned):
+            result = onemap.public_transport_route(ROUTE)
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["duration_minutes"], 30.0)
+        self.assertEqual(result["mode"], "public_transport")
+
+
+class GeocodingTests(unittest.TestCase):
+    def test_nominatim_parse(self) -> None:
+        canned = [{"lat": "1.2881219", "lon": "103.8476030", "display_name": "SGInnovate, Singapore"}]
+        with mock.patch.dict("os.environ", {}, clear=True), \
+                mock.patch.object(geocoding, "get_json", return_value=canned):
+            onemap._token_cache.clear()
+            result = geocoding.geocode("SGInnovate")
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["provider"], "nominatim_openstreetmap")
+        self.assertAlmostEqual(result["latitude"], 1.2881219)
+
+    def test_no_match_is_unresolved(self) -> None:
+        with mock.patch.dict("os.environ", {}, clear=True), \
+                mock.patch.object(geocoding, "get_json", return_value=[]):
+            onemap._token_cache.clear()
+            result = geocoding.geocode("NOWHERE PLACE XYZ")
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "no_match")
+
+
+class AmenitiesTests(unittest.TestCase):
+    def test_buckets_sorted_and_labelled_straight_line(self) -> None:
+        canned = {"elements": [
+            {"type": "node", "id": 1, "lat": 1.301, "lon": 103.781,
+             "tags": {"highway": "bus_stop", "name": "Far Stop"}},
+            {"type": "node", "id": 2, "lat": 1.3001, "lon": 103.7801,
+             "tags": {"highway": "bus_stop", "name": "Near Stop"}},
+            {"type": "node", "id": 3, "lat": 1.3005, "lon": 103.7805,
+             "tags": {"railway": "station", "station": "subway", "name": "Test MRT"}},
+            {"type": "way", "id": 4, "center": {"lat": 1.3002, "lon": 103.7802},
+             "tags": {"shop": "supermarket", "name": "Test Mart"}},
+            {"type": "node", "id": 5, "lat": 1.3003, "lon": 103.7803,
+             "tags": {"amenity": "school", "name": "Test Primary"}},
+        ]}
+        with mock.patch.object(amenities, "post_json", return_value=canned):
+            result = amenities.nearby_amenities(1.30, 103.78)
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["distance_semantics"], "straight_line_only_not_commute")
+        stops = result["payload"]["bus_stops"]
+        self.assertEqual([s["name"] for s in stops], ["Near Stop", "Far Stop"])
+        self.assertEqual(result["payload"]["mrt_stations"][0]["name"], "Test MRT")
+        self.assertEqual(result["payload"]["groceries"][0]["name"], "Test Mart")
+        self.assertEqual(result["payload"]["schools"][0]["name"], "Test Primary")
+
+    def test_failure_is_unresolved(self) -> None:
+        with mock.patch.object(amenities, "post_json", side_effect=AdapterHTTPError("http_429")):
+            result = amenities.nearby_amenities(1.30, 103.78)
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "http_429")
+
+
+class OxylabsTests(unittest.TestCase):
+    def test_missing_credentials_is_unresolved(self) -> None:
+        with mock.patch.dict("os.environ", {}, clear=True):
+            result = oxylabs.fetch_public_url("https://example.com")
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "missing_credentials")
+
+
+class EnrichPipelineTests(unittest.TestCase):
+    def test_verified_route_fills_commute_and_reason(self) -> None:
+        candidate = _candidate()
+        route = mock.Mock(return_value={
+            "status": "verified", "provider": "osrm_demo_server", "source": "test://route",
+            "checked_at": "t", "duration_minutes": 25.0, "mode": "driving", "payload": {},
+        })
+        nearby = mock.Mock(return_value={
+            "status": "verified", "provider": "overpass_openstreetmap", "source": "test://overpass",
+            "checked_at": "t", "distance_semantics": "straight_line_only_not_commute",
+            "payload": {"bus_stops": [], "mrt_stations": [], "groceries": [], "schools": []},
+        })
+        enrich_candidate(candidate, _verified_geocode("SGInnovate"), 20,
+                         geocode=_verified_geocode, route=route, nearby=nearby, sleep=lambda _: None)
+        self.assertEqual(candidate["commute"]["status"], "verified")
+        self.assertEqual(candidate["commute"]["minutes"], 25.0)
+        self.assertIs(candidate["commute"]["within_limit"], False)
+        self.assertTrue(any("exceeds the requested 20-minute limit" in w for w in candidate["warnings"]))
+        self.assertEqual(candidate["rental_evidence"]["fair_rent_expected"], 3200)
+        self.assertEqual(candidate["nearby"]["status"], "verified")
+
+    def test_geocode_failure_keeps_everything_unresolved(self) -> None:
+        candidate = _candidate()
+
+        def failing_geocode(query: str) -> dict:
+            return {"status": "unresolved", "provider": "test", "reason": "no_match", "checked_at": "t"}
+
+        route = mock.Mock()
+        nearby = mock.Mock()
+        enrich_candidate(candidate, _verified_geocode("SGInnovate"), 20,
+                         geocode=failing_geocode, route=route, nearby=nearby, sleep=lambda _: None)
+        self.assertEqual(candidate["commute"]["status"], "unresolved")
+        self.assertEqual(candidate["nearby"]["status"], "unresolved")
+        self.assertEqual(candidate["availability"]["status"], "not_checked")
+        route.assert_not_called()
+        nearby.assert_not_called()
+
+    def test_enrich_result_summary_counts(self) -> None:
+        result = {
+            "request": {"workplace": "SGInnovate", "maximum_commute_minutes": 20},
+            "summary": {"commute_truth": "unverified until a routing adapter succeeds"},
+            "candidates": [_candidate(), _candidate()],
+        }
+        route = mock.Mock(return_value={
+            "status": "verified", "provider": "osrm_demo_server", "source": "test://route",
+            "checked_at": "t", "duration_minutes": 10.0, "mode": "driving", "payload": {},
+        })
+        nearby = mock.Mock(return_value={"status": "unresolved", "provider": "overpass_openstreetmap",
+                                         "reason": "timeout", "checked_at": "t"})
+        run_log = enrich_result(result, enrich_top=2, geocode=_verified_geocode,
+                                route=route, nearby=nearby, sleep=lambda _: None)
+        self.assertEqual(result["summary"]["enrichment"]["commute_verified"], 2)
+        self.assertEqual(result["summary"]["enrichment"]["nearby_verified"], 0)
+        self.assertIn("verified by a real routing provider for 2 of 2", result["summary"]["commute_truth"])
+        self.assertEqual(len(run_log["candidates"]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
