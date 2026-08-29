@@ -52,6 +52,35 @@
             },
             "additionalProperties": true
           },
+          "filter_evaluation": {
+            "type": "object",
+            "description": "Per-candidate verdicts for the active lifestyle filters. 'unevaluable' means the evidence was missing or the provider failed; it is never a pass and never a failure.",
+            "required": ["checks", "passed", "failed", "unevaluable"],
+            "properties": {
+              "checks": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["filter", "label", "wanted", "unit", "verdict", "explanation", "source"],
+                  "properties": {
+                    "filter": {"type": "string"},
+                    "label": {"type": "string"},
+                    "wanted": {"type": ["number", "string"]},
+                    "unit": {"type": "string"},
+                    "verdict": {"enum": ["pass", "fail", "unevaluable"]},
+                    "explanation": {"type": "string"},
+                    "source": {"type": "string"}
+                  },
+                  "additionalProperties": true
+                }
+              },
+              "passed": {"type": "integer", "minimum": 0},
+              "failed": {"type": "integer", "minimum": 0},
+              "unevaluable": {"type": "integer", "minimum": 0},
+              "unknown_policy": {"enum": ["keep", "exclude"]}
+            },
+            "additionalProperties": true
+          },
           "commute": {"$ref": "#/$defs/enrichmentState"},
           "nearby": {"type": "object"},
           "availability": {"$ref": "#/$defs/enrichmentState"},

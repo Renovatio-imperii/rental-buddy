@@ -1,0 +1,429 @@
+{
+  "schema_version": "rental-buddy-result-1.0",
+  "request": {
+    "monthly_budget": 3500.0,
+    "minimum_sqft": 600.0,
+    "bedrooms": null,
+    "workplace": "SGInnovate",
+    "maximum_commute_minutes": 20
+  },
+  "summary": {
+    "matched_projects_before_limit": 557,
+    "returned_candidates": 4,
+    "rent_truth": "historical signed-rent underwriting",
+    "availability_truth": "unverified until a live-listing adapter succeeds",
+    "commute_truth": "verified by a real routing provider for 3 of 4 candidates; others unverified",
+    "enrichment": {
+      "enriched_candidates": 3,
+      "commute_verified": 3,
+      "nearby_verified": 3,
+      "workplace_geocode_status": "verified",
+      "ran_at": "2026-08-29T05:06:57.342780+00:00"
+    },
+    "lifestyle_filters": {
+      "applied": [
+        {
+          "filter": "grocery_within_m",
+          "wanted": 700,
+          "unit": "metres (straight line)"
+        },
+        {
+          "filter": "max_commute_minutes",
+          "wanted": 20,
+          "unit": "minutes"
+        }
+      ],
+      "unknown_policy": "keep",
+      "candidates_removed_failed": 2,
+      "candidates_removed_unevaluable": 0,
+      "candidates_kept": 2,
+      "truth": "Filters are enforced only against evidence that was actually retrieved; candidates that could not be judged are reported, never counted as passes."
+    }
+  },
+  "candidates": [
+    {
+      "candidate_id": "rent-estimate-15194",
+      "building": "RIVERSAILS",
+      "normalized_building": "RIVERSAILS",
+      "district": "19",
+      "recommendation_score": 85.4,
+      "unit_profile": {
+        "bedrooms": 2,
+        "size_sqft": 883,
+        "size_sqm": 82.0,
+        "rental_size_band": "80-90",
+        "size_family": "81-82sqm"
+      },
+      "rental_evidence": {
+        "fair_rent_low": 3400,
+        "fair_rent_expected": 3500,
+        "fair_rent_high": 3500,
+        "rent_psf_expected": 3.97,
+        "sqft_per_1000_rent": 252,
+        "budget_headroom": 0,
+        "confidence_score": 96,
+        "confidence_grade": "A+",
+        "evidence_count": 15,
+        "direct_evidence_count": 15,
+        "latest_contract_month": "2026-07",
+        "evidence_window_months": 3,
+        "method": "same_project_bedroom_band_size_family_cluster_v2",
+        "source_type": "historical_signed_rent_underwriting"
+      },
+      "commute": {
+        "status": "verified",
+        "workplace": "SGInnovate",
+        "maximum_minutes": 20,
+        "minutes": 17.8,
+        "mode": "driving",
+        "source": "https://router.project-osrm.org/route/v1/driving/103.90267741666666,1.3786984999999998;103.847603,1.2881219?overview=false",
+        "provider": "osrm_demo_server",
+        "checked_at": "2026-08-29T05:06:54.919733+00:00",
+        "within_limit": true
+      },
+      "nearby": {
+        "status": "verified",
+        "bus_stops": [
+          {
+            "name": "Opp Blk 477A",
+            "bus_stop_code": "64401",
+            "road": "Upp S'goon Rd",
+            "latitude": 1.37839309319848,
+            "longitude": 103.9032366204475,
+            "straight_line_distance_m": 71
+          },
+          {
+            "name": "Blk 477A",
+            "bus_stop_code": "64409",
+            "road": "Upp S'goon Rd",
+            "latitude": 1.37820165544364,
+            "longitude": 103.90352727356866,
+            "straight_line_distance_m": 109
+          },
+          {
+            "name": "Aft Sengkang East Dr",
+            "bus_stop_code": "67739",
+            "road": "Buangkok Dr",
+            "latitude": 1.37998423176832,
+            "longitude": 103.90195091871207,
+            "straight_line_distance_m": 164
+          },
+          {
+            "name": "Bef Sengkang East Dr",
+            "bus_stop_code": "67731",
+            "road": "Buangkok Dr",
+            "latitude": 1.38018738604916,
+            "longitude": 103.90138066955191,
+            "straight_line_distance_m": 220
+          },
+          {
+            "name": "Bef Blk 471B",
+            "bus_stop_code": "62251",
+            "road": "Upp S'goon Cres",
+            "latitude": 1.377463,
+            "longitude": 103.900695,
+            "straight_line_distance_m": 260
+          }
+        ],
+        "mrt_stations": [],
+        "groceries": [
+          {
+            "name": "FairPrice",
+            "latitude": 1.3773078,
+            "longitude": 103.9035432,
+            "straight_line_distance_m": 182,
+            "osm_id": "node/6258864486",
+            "kind": "supermarket"
+          },
+          {
+            "name": "Sheng Siong Supermarket",
+            "latitude": 1.3815806,
+            "longitude": 103.8970373,
+            "straight_line_distance_m": 704,
+            "osm_id": "node/391291543",
+            "kind": "supermarket"
+          },
+          {
+            "name": "Lim's Provisions",
+            "latitude": 1.3777984,
+            "longitude": 103.8963021,
+            "straight_line_distance_m": 716,
+            "osm_id": "node/2990751456",
+            "kind": "convenience"
+          },
+          {
+            "name": "Cheers",
+            "latitude": 1.3856259,
+            "longitude": 103.901657,
+            "straight_line_distance_m": 779,
+            "osm_id": "node/369129230",
+            "kind": "convenience"
+          },
+          {
+            "name": "7-Eleven",
+            "latitude": 1.3857165,
+            "longitude": 103.9023251,
+            "straight_line_distance_m": 781,
+            "osm_id": "node/369124085",
+            "kind": "convenience"
+          }
+        ],
+        "schools": [
+          {
+            "name": "Serangoon Secondary School",
+            "latitude": 1.37496,
+            "longitude": 103.9020308,
+            "straight_line_distance_m": 422,
+            "osm_id": "way/293503101"
+          },
+          {
+            "name": "North Vista Secondary School",
+            "latitude": 1.3817054,
+            "longitude": 103.8986513,
+            "straight_line_distance_m": 559,
+            "osm_id": "way/182869122"
+          },
+          {
+            "name": "CHIJ (Our Lady of the Nativity) Primary School",
+            "latitude": 1.3731641,
+            "longitude": 103.8976889,
+            "straight_line_distance_m": 828,
+            "osm_id": "way/32696401"
+          },
+          {
+            "name": "North Vista Primary School",
+            "latitude": 1.3829244,
+            "longitude": 103.8959909,
+            "straight_line_distance_m": 879,
+            "osm_id": "way/292420432"
+          },
+          {
+            "name": "Punggol Primary School",
+            "latitude": 1.3777795,
+            "longitude": 103.894746,
+            "straight_line_distance_m": 888,
+            "osm_id": "way/32696453"
+          }
+        ],
+        "provider": "overpass_openstreetmap",
+        "source": "https://overpass-api.de/api/interpreter",
+        "checked_at": "2026-08-29T05:06:56.227306+00:00",
+        "distance_semantics": "straight_line_only_not_commute",
+        "bus_stops_provider": "lta_datamall",
+        "bus_stops_source": "https://datamall2.mytransport.sg/ltaodataservice/BusStops",
+        "bus_stops_dataset_fetched_at": "2026-08-29T04:24:32.216073+00:00",
+        "bus_stops_checked_at": "2026-08-29T05:06:56.237054+00:00"
+      },
+      "availability": {
+        "status": "not_checked",
+        "active_listing_count": null,
+        "checked_at": null,
+        "source": null
+      },
+      "reasons": [
+        "About 883 sqft with an expected historical rent of S$3,500 per month.",
+        "Expected rent is about S$0 below the stated monthly budget.",
+        "Approximately S$3.97 per sqft per month and 252 sqft per S$1,000 of rent.",
+        "A+ confidence from 15 supporting signed-rent records; latest evidence 2026-07.",
+        "Verified driving route of about 18 minutes to the workplace (osrm_demo_server).",
+        "Supermarket nearby: FairPrice 182 m away in a straight line (limit 700 m).",
+        "Commute limit: 18 min by driving (limit 20 min)."
+      ],
+      "warnings": [
+        "POSSIBLE_LAYOUT_JUMP"
+      ],
+      "location": {
+        "status": "verified",
+        "latitude": 1.3786984999999998,
+        "longitude": 103.90267741666666,
+        "provider": "OneMap-derived bulk address snapshot (2020-06-10)",
+        "source": "building_locations_final.db#project_location_groups",
+        "checked_at": "2026-08-29T04:24:06.063134+00:00"
+      },
+      "filter_evaluation": {
+        "checks": [
+          {
+            "filter": "grocery_within_m",
+            "label": "Supermarket nearby",
+            "wanted": 700,
+            "unit": "metres (straight line)",
+            "verdict": "pass",
+            "explanation": "FairPrice 182 m away in a straight line (limit 700 m)",
+            "source": "OpenStreetMap via Overpass"
+          },
+          {
+            "filter": "max_commute_minutes",
+            "label": "Commute limit",
+            "wanted": 20,
+            "unit": "minutes",
+            "verdict": "pass",
+            "explanation": "18 min by driving (limit 20 min)",
+            "source": "the routing provider that answered (OneMap public transport, else OSRM)"
+          }
+        ],
+        "passed": 2,
+        "failed": 0,
+        "unevaluable": 0,
+        "unknown_policy": "keep"
+      }
+    },
+    {
+      "candidate_id": "rent-estimate-18067",
+      "building": "CHANGI GREEN",
+      "normalized_building": "CHANGI GREEN",
+      "district": "16",
+      "recommendation_score": 85.2,
+      "unit_profile": {
+        "bedrooms": 2,
+        "size_sqft": 1066,
+        "size_sqm": 99.0,
+        "rental_size_band": "90-100",
+        "size_family": "98-99sqm"
+      },
+      "rental_evidence": {
+        "fair_rent_low": 3400,
+        "fair_rent_expected": 3465,
+        "fair_rent_high": 3560,
+        "rent_psf_expected": 3.25,
+        "sqft_per_1000_rent": 308,
+        "budget_headroom": 35,
+        "confidence_score": 93,
+        "confidence_grade": "A",
+        "evidence_count": 8,
+        "direct_evidence_count": 8,
+        "latest_contract_month": "2026-07",
+        "evidence_window_months": 3,
+        "method": "same_project_bedroom_band_size_family_cluster_v2",
+        "source_type": "historical_signed_rent_underwriting"
+      },
+      "commute": {
+        "status": "not_enriched",
+        "workplace": "SGInnovate",
+        "maximum_minutes": 20,
+        "minutes": null,
+        "mode": null,
+        "source": null
+      },
+      "nearby": {
+        "status": "not_enriched",
+        "bus_stops": [],
+        "mrt_stations": [],
+        "groceries": [],
+        "schools": []
+      },
+      "availability": {
+        "status": "not_checked",
+        "active_listing_count": null,
+        "checked_at": null,
+        "source": null
+      },
+      "reasons": [
+        "About 1,066 sqft with an expected historical rent of S$3,465 per month.",
+        "Expected rent is about S$35 below the stated monthly budget.",
+        "Approximately S$3.25 per sqft per month and 308 sqft per S$1,000 of rent.",
+        "A confidence from 8 supporting signed-rent records; latest evidence 2026-07."
+      ],
+      "warnings": [
+        "POSSIBLE_LAYOUT_JUMP",
+        "Kept without evidence for: Supermarket nearby, Commute limit. This is missing evidence, not a passing result."
+      ],
+      "location": {
+        "status": "verified",
+        "latitude": 1.3445813333333334,
+        "longitude": 103.96354416666667,
+        "provider": "OneMap-derived bulk address snapshot (2020-06-10)",
+        "source": "building_locations_final.db#project_location_groups",
+        "checked_at": "2026-08-29T04:24:06.063134+00:00"
+      },
+      "filter_evaluation": {
+        "checks": [
+          {
+            "filter": "grocery_within_m",
+            "label": "Supermarket nearby",
+            "wanted": 700,
+            "unit": "metres (straight line)",
+            "verdict": "unevaluable",
+            "explanation": "amenity lane not run for this candidate",
+            "source": "OpenStreetMap via Overpass"
+          },
+          {
+            "filter": "max_commute_minutes",
+            "label": "Commute limit",
+            "wanted": 20,
+            "unit": "minutes",
+            "verdict": "unevaluable",
+            "explanation": "no verified route (not_enriched)",
+            "source": "the routing provider that answered (OneMap public transport, else OSRM)"
+          }
+        ],
+        "passed": 0,
+        "failed": 0,
+        "unevaluable": 2,
+        "unknown_policy": "keep"
+      }
+    }
+  ],
+  "provenance": {
+    "runtime_database": "rental_intelligence.db",
+    "estimate_table": "project_unit_rent_estimates",
+    "important_caveat": "A building/unit profile recommendation is not proof of an active listing.",
+    "lifestyle_filter_definitions": [
+      {
+        "key": "grocery_within_m",
+        "label": "Supermarket nearby",
+        "unit": "metres (straight line)",
+        "source": "OpenStreetMap via Overpass",
+        "measure": "Straight-line distance from the building to the nearest sourced supermarket or convenience shop. Not walking time.",
+        "unknown_data_policy": "Reported as unevaluable when the evidence is missing or the provider failed; never counted as a failure."
+      },
+      {
+        "key": "mrt_within_m",
+        "label": "MRT nearby",
+        "unit": "metres (straight line)",
+        "source": "OpenStreetMap via Overpass",
+        "measure": "Straight-line distance from the building to the nearest sourced MRT station. Not walking time.",
+        "unknown_data_policy": "Reported as unevaluable when the evidence is missing or the provider failed; never counted as a failure."
+      },
+      {
+        "key": "bus_within_m",
+        "label": "Bus stop nearby",
+        "unit": "metres (straight line)",
+        "source": "LTA DataMall BusStops registry, falling back to OpenStreetMap",
+        "measure": "Straight-line distance from the building to the nearest sourced bus stop. Not walking time.",
+        "unknown_data_policy": "Reported as unevaluable when the evidence is missing or the provider failed; never counted as a failure."
+      },
+      {
+        "key": "min_restaurants",
+        "label": "Food options nearby",
+        "unit": "count of sourced places",
+        "source": "the food discovery lane's provider",
+        "measure": "Number of food places the provider returned within its own search radius.",
+        "unknown_data_policy": "Reported as unevaluable when the evidence is missing or the provider failed; never counted as a failure."
+      },
+      {
+        "key": "max_commute_minutes",
+        "label": "Commute limit",
+        "unit": "minutes",
+        "source": "the routing provider that answered (OneMap public transport, else OSRM)",
+        "measure": "Door-to-door duration from a verified route calculation, in the mode the provider actually used.",
+        "unknown_data_policy": "Reported as unevaluable when the evidence is missing or the provider failed; never counted as a failure."
+      },
+      {
+        "key": "min_sqft",
+        "label": "Minimum floor area",
+        "unit": "square feet",
+        "source": "packaged signed-rent underwriting (exact-size archetype)",
+        "measure": "Floor area of the unit profile.",
+        "unknown_data_policy": "Reported as unevaluable when the evidence is missing or the provider failed; never counted as a failure."
+      },
+      {
+        "key": "bedrooms",
+        "label": "Bedrooms",
+        "unit": "count",
+        "source": "packaged signed-rent underwriting",
+        "measure": "Bedroom count of the unit profile.",
+        "unknown_data_policy": "Reported as unevaluable when the evidence is missing or the provider failed; never counted as a failure."
+      }
+    ]
+  }
+}

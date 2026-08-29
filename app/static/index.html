@@ -178,6 +178,26 @@
       border:1px solid rgba(255,180,84,.22); color:var(--warn); font-size:11.5px; line-height:1.5; }
 
     /* ---------- console ---------- */
+    /* ---------- lifestyle preference chips ---------- */
+    .prefs { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding:8px 16px;
+      border-top:1px solid var(--glass-border); background:rgba(8,8,14,.94);
+      font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.1px; text-transform:uppercase; }
+    .prefs-label { color:var(--text-dim); }
+    .prefs-chips { display:flex; gap:6px; flex-wrap:wrap; }
+    .prefs-chips:empty::after { content:"none — showing every property that fits budget and size";
+      color:var(--text-dim); text-transform:none; letter-spacing:.4px; font-size:10px; }
+    .pref-chip { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:8px;
+      border:1px solid rgba(0,212,255,.35); background:rgba(0,212,255,.1); color:var(--text-primary); }
+    .pref-chip input { width:52px; background:transparent; border:0; border-bottom:1px dashed rgba(255,255,255,.3);
+      color:var(--accent); font-family:var(--font-mono); font-size:9.5px; text-align:right; padding:0 2px; }
+    .pref-chip button { background:none; border:0; cursor:pointer; color:var(--text-dim); font-size:12px;
+      line-height:1; padding:0 1px; }
+    .pref-chip button:hover { color:var(--bad); }
+    .pref-add, .pref-policy select { background:rgba(255,255,255,.04); color:var(--text-secondary);
+      border:1px solid var(--glass-border); border-radius:8px; padding:4px 7px;
+      font-family:var(--font-mono); font-size:9.5px; }
+    .pref-policy { display:inline-flex; align-items:center; gap:5px; color:var(--text-dim); margin-left:auto; }
+
     .console { border-top:1px solid var(--glass-border); background:rgba(8,8,14,.94);
       padding:11px 14px; display:flex; gap:11px; align-items:flex-end; flex-wrap:wrap; }
     .console label { display:grid; gap:5px; font-family:var(--font-mono); font-size:8.8px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-dim); }
@@ -309,6 +329,19 @@
       <div class="rail-head"><span>Dossier</span><span class="count" id="dossier-id">—</span></div>
       <div class="rail-body" id="dossier"></div>
     </aside>
+  </div>
+
+  <div class="prefs" id="prefs">
+    <span class="prefs-label">Must have</span>
+    <div class="prefs-chips" id="pref-chips"></div>
+    <select class="pref-add" id="pref-add"><option value="">+ Add preference…</option></select>
+    <label class="pref-policy" title="What to do with a property whose evidence is missing or whose provider failed">
+      Unverifiable
+      <select id="pref-policy">
+        <option value="keep">keep &amp; warn</option>
+        <option value="exclude">exclude</option>
+      </select>
+    </label>
   </div>
 
   <form class="console" id="search-form">
@@ -1101,6 +1134,7 @@ function renderDossier() {
     ${layer('verified', 'historical', 'Fair rent',
       `${money(rent.fair_rent_low)}–${money(rent.fair_rent_high)} from signed-rent underwriting. Not a live listing price.`,
       'packaged URA signed-rent evidence')}
+    ${filterEvaluationBlock(candidate)}
     ${locationLayer(candidate)}
     ${commuteLayer(candidate)}
     ${nearbyLayer(candidate)}
@@ -1206,6 +1240,88 @@ function renderError(message) {
   document.querySelector('#retry-button').addEventListener('click', search);
 }
 
+/* ---------- lifestyle preferences ----------
+   Definitions come from /api/lifestyle-filters so the interface never restates
+   what a filter means. Chips are the shared representation: the future voice
+   layer will add the same entries, and both produce identical request fields. */
+const prefState = new Map();          // filter key -> numeric value
+let filterDefinitions = [];
+const PREF_DEFAULTS = {
+  grocery_within_m: 500, mrt_within_m: 800, bus_within_m: 300,
+  min_restaurants: 10, max_commute_minutes: 20, min_sqft: 600, bedrooms: 2,
+};
+
+async function loadFilterDefinitions() {
+  try {
+    const response = await fetch('/api/lifestyle-filters');
+    const data = await response.json();
+    filterDefinitions = data.filters || [];
+  } catch {
+    filterDefinitions = [];      // The console still works; preferences are simply unavailable.
+  }
+  const add = document.querySelector('#pref-add');
+  add.innerHTML = '<option value="">+ Add preference…</option>' + filterDefinitions
+    .map(f => `<option value="${escapeHtml(f.key)}">${escapeHtml(f.label)}</option>`).join('');
+  add.disabled = !filterDefinitions.length;
+  renderPrefChips();
+}
+
+/* The single entry point a voice layer will call: same state, same request. */
+function setPreference(key, value) {
+  if (!filterDefinitions.some(f => f.key === key)) return false;
+  const number = Number(value);
+  if (!Number.isFinite(number) || number <= 0) return false;
+  prefState.set(key, number);
+  renderPrefChips();
+  return true;
+}
+
+function renderPrefChips() {
+  const host = document.querySelector('#pref-chips');
+  host.innerHTML = [...prefState.entries()].map(([key, value]) => {
+    const def = filterDefinitions.find(f => f.key === key) || { label: key, unit: '', measure: '' };
+    return `<span class="pref-chip" title="${escapeHtml(def.measure || '')}">
+      ${escapeHtml(def.label)}
+      <input type="number" min="1" value="${escapeHtml(String(value))}" data-pref="${escapeHtml(key)}"
+        aria-label="${escapeHtml(def.label)} value">
+      <span>${escapeHtml(String(def.unit || '').replace(' (straight line)', ' straight-line'))}</span>
+      <button type="button" data-remove="${escapeHtml(key)}" title="Remove">×</button>
+    </span>`;
+  }).join('');
+  host.querySelectorAll('input[data-pref]').forEach(el => el.addEventListener('change', () => {
+    const number = Number(el.value);
+    if (Number.isFinite(number) && number > 0) prefState.set(el.dataset.pref, number);
+    else { el.value = prefState.get(el.dataset.pref); }
+  }));
+  host.querySelectorAll('button[data-remove]').forEach(el => el.addEventListener('click', () => {
+    prefState.delete(el.dataset.remove);
+    renderPrefChips();
+  }));
+}
+
+document.querySelector('#pref-add').addEventListener('change', event => {
+  const key = event.target.value;
+  event.target.value = '';
+  if (key) setPreference(key, PREF_DEFAULTS[key] ?? 1);
+});
+
+/* Verdicts for one property, explained. */
+function filterEvaluationBlock(candidate) {
+  const evaluation = candidate.filter_evaluation;
+  if (!evaluation || !(evaluation.checks || []).length) return '';
+  const tone = { pass: 'verified', fail: 'unresolved', unevaluable: 'pending' };
+  const tag = { pass: 'met', fail: 'not met', unevaluable: 'no evidence' };
+  const rows = evaluation.checks.map(check =>
+    `<div class="chip">${escapeHtml(tag[check.verdict] || check.verdict)} · ${escapeHtml(check.label)}: ${escapeHtml(check.explanation)}</div>`
+  ).join('');
+  const worst = evaluation.failed ? 'fail' : evaluation.unevaluable ? 'unevaluable' : 'pass';
+  return layer(tone[worst], `${evaluation.passed}/${evaluation.checks.length} met`, 'Your preferences',
+    `<div class="chips">${rows}</div>`,
+    evaluation.unevaluable
+      ? 'Unevaluable means the evidence was missing or the provider failed — not that the property fell short.'
+      : 'Judged only against evidence that was actually retrieved.');
+}
+
 /* ---------- actions ---------- */
 async function search(event) {
   if (event && event.preventDefault) event.preventDefault();
@@ -1214,6 +1330,8 @@ async function search(event) {
   renderLoading();
   const params = new URLSearchParams(new FormData(form));
   params.set('limit', '4');
+  for (const [key, value] of prefState) params.set(key, String(value));
+  if (prefState.size) params.set('unknown_policy', document.querySelector('#pref-policy').value);
   try {
     const response = await fetch(`/api/recommendations?${params}`);
     const data = await response.json();
@@ -1306,6 +1424,7 @@ health();
 renderDossier();
 renderPlotNote();
 renderLayerToggles();
+loadFilterDefinitions();
 
 buildScene().then(() => {
   if (viewer) wirePicking();

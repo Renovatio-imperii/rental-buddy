@@ -14,6 +14,13 @@ from urllib.parse import parse_qs, urlparse
 from .board import BoardError, claim_task, integrate_task, load_board, review_task, update_task
 from .config import DEFAULT_STATIC_DIR
 from .engine import RentalSearch, database_stats, recommend
+from .lifestyle import (
+    FILTERS_BY_KEY,
+    UNKNOWN_POLICIES,
+    apply_filters,
+    describe_filters,
+    parse_preferences,
+)
 
 
 class RentalBuddyHandler(BaseHTTPRequestHandler):
@@ -87,7 +94,18 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                     maximum_commute_minutes=commute,
                     limit=int(query.get("limit", [4])[0]),
                 )
-                self._send_json(recommend(search))
+                result = recommend(search)
+                preferences = parse_preferences({
+                    key: query.get(key, [None])[0] for key in FILTERS_BY_KEY
+                })
+                if preferences:
+                    policy = str(query.get("unknown_policy", ["keep"])[0])
+                    result = apply_filters(result, preferences, unknown_policy=policy)
+                self._send_json(result)
+                return
+            if parsed.path == "/api/lifestyle-filters":
+                # The interface reads filter definitions rather than restating them.
+                self._send_json({"filters": describe_filters(), "unknown_policies": list(UNKNOWN_POLICIES)})
                 return
             self.send_error(HTTPStatus.NOT_FOUND)
         except (ValueError, BoardError, FileNotFoundError) as exc:

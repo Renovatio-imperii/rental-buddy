@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from ..engine import RentalSearch, recommend
+from ..lifestyle import FILTERS, UNKNOWN_POLICIES, apply_filters, parse_preferences
 from . import amenities as amenities_adapter
 from . import geocoding as geocoding_adapter
 from . import local_locations
@@ -275,6 +276,13 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=4)
     parser.add_argument("--enrich-top", type=int, default=3)
     parser.add_argument("--out", type=Path, default=DEFAULT_ARTIFACT_DIR)
+    # Lifestyle preferences are applied after enrichment, because that is when
+    # the evidence they judge actually exists.
+    for definition in FILTERS:
+        parser.add_argument(f"--{definition.key.replace('_', '-')}", type=float, default=None,
+                            help=f"{definition.label} ({definition.unit})")
+    parser.add_argument("--unknown-policy", choices=list(UNKNOWN_POLICIES), default="keep",
+                        help="what to do with candidates whose evidence is missing")
     args = parser.parse_args()
 
     result = recommend(RentalSearch(
@@ -286,6 +294,9 @@ def main() -> None:
         limit=args.limit,
     ))
     run_log = enrich_result(result, enrich_top=args.enrich_top)
+    preferences = parse_preferences({d.key: getattr(args, d.key, None) for d in FILTERS})
+    if preferences:
+        result = apply_filters(result, preferences, unknown_policy=args.unknown_policy)
     path = write_artifact(result, run_log, args.out)
     print(json.dumps(result, indent=2, ensure_ascii=False))
     print(f"\nArtifact written: {path}")

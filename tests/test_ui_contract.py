@@ -76,6 +76,18 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("No ${l.label.toLowerCase()} sourced with coordinates", self.html)
         self.assertIn("UNPLOTTABLE (NO COORDS)", self.html)
 
+    def test_lifestyle_preference_chips(self) -> None:
+        # Definitions are fetched, never restated in the interface.
+        self.assertIn("/api/lifestyle-filters", self.html)
+        self.assertIn("function setPreference", self.html)
+        self.assertIn("params.set(key, String(value))", self.html)
+        self.assertIn("unknown_policy", self.html)
+
+    def test_filter_verdicts_explain_unevaluable(self) -> None:
+        self.assertIn("function filterEvaluationBlock", self.html)
+        self.assertIn("no evidence", self.html)
+        self.assertIn("not that the property fell short", self.html)
+
     def test_mobile_breakpoints_present(self) -> None:
         self.assertIn("@media (max-width:900px)", self.html)
         self.assertIn("@media (max-width:560px)", self.html)
