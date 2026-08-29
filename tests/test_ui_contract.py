@@ -191,12 +191,14 @@ class SceneModeTests(unittest.TestCase):
         self.assertIn("function fitContacts", self.html)
         self.assertIn("function flyToContact", self.html)
 
-    def test_mic_affordance_is_labelled_inactive(self) -> None:
-        # A control that looks like working voice but is not is a forbidden output.
+    def test_mic_affordance_is_active_only_when_the_browser_can_listen(self) -> None:
+        # The voice lane is live, but a browser without speech recognition must
+        # still get an explicit disabled state rather than a fake microphone.
         self.assertIn('id="mic-button"', self.html)
-        self.assertIn('aria-disabled="true"', self.html)
-        self.assertIn("Voice — not active yet", self.html)
-        self.assertIn("Voice input is not connected yet", self.html)
+        self.assertIn("if (!SpeechRecognitionApi) {", self.html)
+        self.assertIn("micButton.setAttribute('aria-disabled', 'true')", self.html)
+        self.assertIn("This browser has no speech recognition", self.html)
+        self.assertIn("micButton.addEventListener('click'", self.html)
 
     def test_brief_parser_maps_to_the_request_contract(self) -> None:
         # Every field the brief can set must be a real request parameter.
