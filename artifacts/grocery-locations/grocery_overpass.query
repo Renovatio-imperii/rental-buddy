@@ -1,0 +1,10 @@
+[out:json][timeout:180];
+(
+  nwr["shop"="supermarket"](1.13,103.59,1.48,104.10);
+  nwr["shop"="convenience"](1.13,103.59,1.48,104.10);
+  nwr["shop"="grocery"](1.13,103.59,1.48,104.10);
+  nwr["shop"="greengrocer"](1.13,103.59,1.48,104.10);
+  nwr["shop"="wholesale"](1.13,103.59,1.48,104.10);
+  nwr["amenity"="marketplace"](1.13,103.59,1.48,104.10);
+);
+out center tags;

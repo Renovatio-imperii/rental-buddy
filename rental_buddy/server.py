@@ -14,6 +14,7 @@ from urllib.parse import parse_qs, urlparse
 from .board import BoardError, claim_task, integrate_task, load_board, review_task, update_task
 from .config import DEFAULT_STATIC_DIR
 from .engine import RentalSearch, database_stats, recommend
+from .places_store import amenities_for_project
 from .restaurant_store import discover_for_project
 
 
@@ -89,6 +90,19 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                     limit=int(query.get("limit", [4])[0]),
                 )
                 self._send_json(recommend(search))
+                return
+            if parsed.path == "/api/amenities":
+                # Bus, rail, shops, and schools from the packaged snapshots, so the
+                # map works inside the sandbox, which has no outbound internet.
+                query = parse_qs(parsed.query)
+                project = str(query.get("project", [""])[0]).strip()
+                if not project:
+                    raise ValueError("project is required")
+                self._send_json(amenities_for_project(
+                    project,
+                    radius_m=float(query.get("radius_m", [1000])[0]),
+                    limit=int(query.get("limit", [5])[0]),
+                ))
                 return
             if parsed.path == "/api/restaurants":
                 query = parse_qs(parsed.query)

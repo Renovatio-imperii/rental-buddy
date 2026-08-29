@@ -1209,6 +1209,60 @@ function deriveWorkplace(data) {
 }
 
 /* ---------- on-demand restaurant discovery ---------- */
+/* ---------- packaged amenity snapshots ----------
+   Bus stops, rail stations, shops, and schools come from datasets packaged with
+   the repository, so the layers fill in even though the sandbox has no outbound
+   internet. A live enrichment run already carries this data, and is never
+   overwritten by a snapshot. */
+const amenityLoads = new Map();
+
+async function ensureAmenities(index) {
+  const candidate = state.candidates[index];
+  if (!candidate) return;
+  const nearby = candidate.nearby || {};
+  if (nearby.status === 'verified' || nearby.status === 'unresolved') return;
+  if (amenityLoads.has(candidate)) return amenityLoads.get(candidate);
+
+  const params = new URLSearchParams({
+    project: candidate.normalized_building || candidate.building,
+    radius_m: '1000',
+    limit: '5',
+  });
+  const pending = (async () => {
+    try {
+      const response = await fetch(`/api/amenities?${params}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Amenity lookup failed (HTTP ${response.status})`);
+      candidate.nearby = data.nearby || { status:'unresolved', reason:'empty_response' };
+      // The snapshot also resolves the building, so a property with no live
+      // geocode can still be placed on the map.
+      if ((candidate.location || {}).status !== 'verified' && (data.location || {}).status === 'verified') {
+        candidate.location = data.location;
+      }
+    } catch (error) {
+      candidate.nearby = { status:'unresolved', provider:'packaged_snapshots',
+        reason:String(error.message || error) };
+    } finally {
+      amenityLoads.delete(candidate);
+      renderContacts();
+      if (state.candidates[state.tracked] === candidate) {
+        renderDossier();
+        renderLayerToggles();
+      }
+      syncScene(false);
+    }
+  })();
+  amenityLoads.set(candidate, pending);
+  return pending;
+}
+
+async function hydrateAmenities(candidates = state.candidates.slice()) {
+  for (const candidate of candidates) {
+    const index = state.candidates.indexOf(candidate);
+    if (index >= 0) await ensureAmenities(index);
+  }
+}
+
 async function ensureRestaurants(index) {
   const candidate = state.candidates[index];
   if (!candidate) return;
@@ -1287,7 +1341,7 @@ function renderResult(data, sourceNote) {
   renderPlotNote();
   renderLayerToggles();
   syncScene(true);
-  void hydrateRestaurants();
+  void hydrateAmenities().then(hydrateRestaurants);
 }
 
 function renderLoading() {
