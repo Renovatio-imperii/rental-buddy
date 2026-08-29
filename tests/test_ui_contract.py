@@ -68,6 +68,14 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("UNPLOTTABLE (NO COORDS)", self.html)
         self.assertIn("POSITIONS, NOT ROUTES", self.html)
 
+    def test_amenity_layer_toggles(self) -> None:
+        for key in ("transit", "mrt", "shops", "schools", "food"):
+            self.assertIn(f"key: '{key}'", self.html, f"no toggle for the {key} layer")
+        # A layer with nothing sourced must be disabled, not silently empty.
+        self.assertIn("disabled", self.html)
+        self.assertIn("No ${l.label.toLowerCase()} sourced with coordinates", self.html)
+        self.assertIn("UNPLOTTABLE (NO COORDS)", self.html)
+
     def test_mobile_breakpoints_present(self) -> None:
         self.assertIn("@media (max-width:900px)", self.html)
         self.assertIn("@media (max-width:560px)", self.html)

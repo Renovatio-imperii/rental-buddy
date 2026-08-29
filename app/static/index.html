@@ -93,6 +93,19 @@
     .ctl.on { border-color:var(--accent); color:var(--accent); background:var(--accent-dim); }
     .ctl-sep { width:1px; align-self:stretch; background:var(--glass-border); margin:0 3px; }
 
+    /* amenity layer toggles sit just above the flight controls */
+    .controls-layers { bottom:58px; }
+    .ctl-hint { font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.1px;
+      text-transform:uppercase; color:var(--text-dim); padding:6px 8px; white-space:nowrap; }
+    .layer-ctl { display:inline-flex; align-items:center; gap:6px; }
+    .layer-ctl i { width:7px; height:7px; border-radius:50%; background:var(--layer-colour);
+      opacity:.35; flex:0 0 auto; }
+    .layer-ctl.on { border-color:var(--layer-colour); color:var(--text-primary);
+      background:color-mix(in srgb, var(--layer-colour) 14%, transparent); }
+    .layer-ctl.on i { opacity:1; box-shadow:0 0 7px var(--layer-colour); }
+    .layer-ctl:hover:not(:disabled) { border-color:var(--layer-colour); color:var(--text-primary); }
+    .layer-ctl:disabled { opacity:.4; cursor:not-allowed; }
+
     /* ---------- rails ---------- */
     .rail {
       position:absolute; top:12px; bottom:12px; width:var(--rail);
@@ -274,6 +287,8 @@
     </div>
 
     <div class="plot-note" id="plot-note"></div>
+
+    <div class="controls controls-layers" id="layer-toggles"></div>
 
     <div class="controls">
       <button class="ctl" type="button" id="ctl-fit">Fit shortlist</button>
@@ -704,79 +719,127 @@ function syncScene(refit) {
   if (refit) fitContacts();
 }
 
-/* ---------- public transport layer ----------
-   Places only sourced stops and stations that carry real coordinates from the
-   enrichment run (LTA DataMall bus stops, OSM MRT stations). Shown for the
-   tracked contact only — at city scale every cluster sits on its building.
-   Entries without coordinates are counted as unplottable, never guessed. */
-function transitPoints(c) {
+/* ---------- amenity layers ----------
+   Places only sourced points that carry real coordinates from the enrichment
+   run (LTA DataMall bus stops, OSM MRT/shops/schools, and the food provider
+   when its lane is loaded). Shown for the selected property only — at city
+   scale every cluster sits on its building. Entries without coordinates are
+   counted as unplottable, never guessed. Each layer can be toggled; a layer
+   with no sourced data is disabled rather than shown as empty. */
+const AMENITY_LAYERS = [
+  { key: 'transit', label: 'Transit', colour: '#38e08b', size: 6,
+    tag: it => `BUS ${it.bus_stop_code || ''}`.trim() },
+  { key: 'mrt', label: 'MRT', colour: '#c792ea', size: 9,
+    tag: it => `MRT ${String(it.name || '').toUpperCase()}` },
+  { key: 'shops', label: 'Shops', colour: '#ffd479', size: 6,
+    tag: it => String(it.name || '').toUpperCase() },
+  { key: 'schools', label: 'Schools', colour: '#7fb3ff', size: 6,
+    tag: it => String(it.name || '').toUpperCase() },
+  { key: 'food', label: 'Food', colour: '#ff8fa3', size: 6,
+    tag: it => String(it.name || '').toUpperCase() },
+];
+const layerOn = { transit: true, mrt: true, shops: true, schools: false, food: true };
+
+const hasFix = it => Number.isFinite(it.latitude) && Number.isFinite(it.longitude);
+
+/* Sourced points per layer for one candidate, plus how many the provider
+   returned without coordinates (shown, never silently dropped). */
+function amenityPoints(c) {
   const n = c.nearby || {};
-  if (n.status !== 'verified') return { bus: [], mrt: [], skipped: 0 };
-  const hasFix = it => Number.isFinite(it.latitude) && Number.isFinite(it.longitude);
-  const busAll = n.bus_stops || [], mrtAll = n.mrt_stations || [];
-  const bus = busAll.filter(hasFix), mrt = mrtAll.filter(hasFix);
-  return { bus, mrt, skipped: busAll.length + mrtAll.length - bus.length - mrt.length };
+  const verified = n.status === 'verified';
+  const raw = {
+    transit: verified ? (n.bus_stops || []) : [],
+    mrt: verified ? (n.mrt_stations || []) : [],
+    shops: verified ? (n.groceries || []) : [],
+    schools: verified ? (n.schools || []) : [],
+    // The food lane ships its own status block; absent until that lane loads.
+    food: (c.restaurants || {}).status === 'verified' ? ((c.restaurants || {}).places || []) : [],
+  };
+  const out = {};
+  let skipped = 0;
+  for (const [key, items] of Object.entries(raw)) {
+    out[key] = items.filter(hasFix);
+    skipped += items.length - out[key].length;
+  }
+  return { points: out, skipped };
+}
+
+/* Kept for the transit HUD line and its LTA/OSM provenance. */
+function transitPoints(c) {
+  const { points, skipped } = amenityPoints(c);
+  return { bus: points.transit, mrt: points.mrt, skipped };
+}
+
+function renderLayerToggles() {
+  const bar = document.querySelector('#layer-toggles');
+  const p = state.tracked === null ? null : fixes().find(f => f.i === state.tracked);
+  if (!p) {
+    bar.innerHTML = '<span class="ctl-hint">Select a property to show its amenities</span>';
+    return;
+  }
+  const { points } = amenityPoints(p.c);
+  bar.innerHTML = AMENITY_LAYERS.map(l => {
+    const count = (points[l.key] || []).length;
+    const off = count === 0;
+    const title = off
+      ? `No ${l.label.toLowerCase()} sourced with coordinates for this property`
+      : `Show ${count} sourced ${l.label.toLowerCase()} point${count > 1 ? 's' : ''}`;
+    return `<button class="ctl layer-ctl ${layerOn[l.key] && !off ? 'on' : ''}" type="button"
+      data-layer="${l.key}" ${off ? 'disabled' : ''} title="${escapeHtml(title)}"
+      style="--layer-colour:${l.colour}"><i></i>${escapeHtml(l.label)} ${off ? '—' : count}</button>`;
+  }).join('');
+  bar.querySelectorAll('.layer-ctl').forEach(el => el.addEventListener('click', () => {
+    layerOn[el.dataset.layer] = !layerOn[el.dataset.layer];
+    renderLayerToggles();
+    syncScene(false);
+  }));
 }
 
 function drawTransit() {
   const el = document.querySelector('#hud-transit');
+  renderLayerToggles();
   if (state.tracked === null) { el.textContent = '—'; return; }
   const p = fixes().find(f => f.i === state.tracked);
   if (!p) { el.textContent = '—'; return; }
-  const { bus, mrt, skipped } = transitPoints(p.c);
+  const { points, skipped } = amenityPoints(p.c);
 
-  for (const stop of bus) {
-    contactEntities.push(viewer.entities.add({
-      position: Cesium.Cartesian3.fromDegrees(stop.longitude, stop.latitude, 0),
-      point: {
-        pixelSize: 6,
-        color: Cesium.Color.fromCssColorString('#38e08b').withAlpha(0.9),
-        outlineColor: Cesium.Color.fromCssColorString('#04060a'),
-        outlineWidth: 1.5,
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      },
-      label: {
-        text: `BUS ${stop.bus_stop_code || ''}`.trim(),
-        font: '9px ui-monospace, monospace',
-        fillColor: Cesium.Color.fromCssColorString('#38e08b'),
-        outlineColor: Cesium.Color.fromCssColorString('#04060a'),
-        outlineWidth: 3,
-        style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-        pixelOffset: new Cesium.Cartesian2(9, 0),
-        horizontalOrigin: Cesium.HorizontalOrigin.LEFT,
-        distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 4000),
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      },
-    }));
-  }
-  for (const station of mrt) {
-    contactEntities.push(viewer.entities.add({
-      position: Cesium.Cartesian3.fromDegrees(station.longitude, station.latitude, 0),
-      point: {
-        pixelSize: 9,
-        color: Cesium.Color.fromCssColorString('#c792ea').withAlpha(0.95),
-        outlineColor: Cesium.Color.fromCssColorString('#04060a'),
-        outlineWidth: 1.5,
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      },
-      label: {
-        text: `MRT ${String(station.name).toUpperCase()}`,
-        font: '9px ui-monospace, monospace',
-        fillColor: Cesium.Color.fromCssColorString('#c792ea'),
-        outlineColor: Cesium.Color.fromCssColorString('#04060a'),
-        outlineWidth: 3,
-        style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-        pixelOffset: new Cesium.Cartesian2(11, 0),
-        horizontalOrigin: Cesium.HorizontalOrigin.LEFT,
-        distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 9000),
-        disableDepthTestDistance: Number.POSITIVE_INFINITY,
-      },
-    }));
+  for (const layer of AMENITY_LAYERS) {
+    if (!layerOn[layer.key]) continue;
+    for (const item of points[layer.key] || []) {
+      contactEntities.push(viewer.entities.add({
+        position: Cesium.Cartesian3.fromDegrees(item.longitude, item.latitude, 0),
+        point: {
+          pixelSize: layer.size,
+          color: Cesium.Color.fromCssColorString(layer.colour).withAlpha(0.92),
+          outlineColor: Cesium.Color.fromCssColorString('#04060a'),
+          outlineWidth: 1.5,
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+        label: {
+          text: layer.tag(item),
+          font: '9px ui-monospace, monospace',
+          fillColor: Cesium.Color.fromCssColorString(layer.colour),
+          outlineColor: Cesium.Color.fromCssColorString('#04060a'),
+          outlineWidth: 3,
+          style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+          pixelOffset: new Cesium.Cartesian2(9, 0),
+          horizontalOrigin: Cesium.HorizontalOrigin.LEFT,
+          // Labels would stack into noise from far out; the points stay visible.
+          distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0, 4000),
+          disableDepthTestDistance: Number.POSITIVE_INFINITY,
+        },
+      }));
+    }
   }
 
-  const parts = [];
-  if (bus.length) parts.push(`${bus.length} BUS`);
-  if (mrt.length) parts.push(`${mrt.length} MRT`);
+  const shown = AMENITY_LAYERS
+    .filter(l => layerOn[l.key] && (points[l.key] || []).length)
+    .map(l => `${points[l.key].length} ${l.label.toUpperCase()}`);
+  const hidden = AMENITY_LAYERS
+    .filter(l => !layerOn[l.key] && (points[l.key] || []).length)
+    .reduce((n, l) => n + points[l.key].length, 0);
+  const parts = [...shown];
+  if (hidden) parts.push(`${hidden} HIDDEN`);
   if (skipped) parts.push(`${skipped} UNPLOTTABLE (NO COORDS)`);
   el.textContent = parts.length ? parts.join(' · ') + ' · POSITIONS, NOT ROUTES' : 'NONE SOURCED';
 }
@@ -1082,6 +1145,7 @@ function renderResult(data, sourceNote) {
   renderContacts();
   renderDossier();
   renderPlotNote();
+  renderLayerToggles();
   syncScene(true);
 }
 
@@ -1099,6 +1163,7 @@ function clearScene() {
   renderContacts();
   renderDossier();
   renderPlotNote();
+  renderLayerToggles();
   syncScene(false);
 }
 
@@ -1215,6 +1280,7 @@ health();
 /* ---------- boot ---------- */
 renderDossier();
 renderPlotNote();
+renderLayerToggles();
 
 buildScene().then(() => {
   if (viewer) wirePicking();
