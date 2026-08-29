@@ -29,6 +29,14 @@ Task: `task-restaurant-discovery`
   - No browser console warnings or errors.
   - Responsive check at 390 px had no horizontal overflow; map, contact roster, and dossier remained in the page flow.
 
+## Cesium mainline port
+
+- Merged the current Cesium/3D mainline into the feature branch instead of overwriting it with the earlier canvas interface.
+- Wired the restaurant API's canonical `items` array into the existing Cesium Food amenity layer while retaining `places` compatibility for older enrichment artifacts.
+- Verified `FOOD 26` becomes available for Carissa Park, toggles off and on, and renders sourced coordinate points without affecting transit, MRT, shop, or school controls.
+- Limited restaurant labels to the nearest five while keeping every sourced point visible, avoiding 20–30 overlapping labels.
+- Confirmed the sourced restaurant dossier, proximity-ranking caveat, cache provenance, mobile layout, and zero browser console errors on the Cesium build.
+
 ## Truth and failure behavior
 
 - A missing project coordinate returns `project_location_unresolved`; no provider request is made.
