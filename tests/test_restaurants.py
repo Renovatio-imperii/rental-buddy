@@ -67,6 +67,21 @@ class RestaurantAdapterTests(unittest.TestCase):
         self.assertEqual(result["payload"][0]["rating"], None)
         self.assertIn("straight_line", result["distance_semantics"])
 
+    def test_overpass_retries_a_second_public_instance(self) -> None:
+        canned = {"elements": [{
+            "type": "node", "id": 8, "lat": 1.3447, "lon": 103.9637,
+            "tags": {"amenity": "restaurant", "name": "Fallback Food"},
+        }]}
+        with mock.patch.object(
+            restaurants, "post_json",
+            side_effect=[AdapterHTTPError("network_ConnectionResetError"), canned],
+        ) as request:
+            result = restaurants._overpass(1.34458, 103.96354, 1500, 30)
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["source"], restaurants.OVERPASS_FALLBACK_ENDPOINT)
+        self.assertEqual(result["payload"][0]["name"], "Fallback Food")
+        self.assertEqual(request.call_count, 2)
+
     def test_foursquare_keeps_real_rating_and_coordinates(self) -> None:
         canned = {"results": [{
             "fsq_place_id": "fsq-1",

@@ -18,6 +18,8 @@ from .http import AdapterHTTPError, get_json, post_json
 
 FOURSQUARE_ENDPOINT = "https://places-api.foursquare.com/places/search"
 OVERPASS_ENDPOINT = "https://overpass-api.de/api/interpreter"
+OVERPASS_FALLBACK_ENDPOINT = "https://overpass.private.coffee/api/interpreter"
+OVERPASS_ENDPOINTS = (OVERPASS_ENDPOINT, OVERPASS_FALLBACK_ENDPOINT)
 FOURSQUARE_PROVIDER = "foursquare_places"
 OVERPASS_PROVIDER = "overpass_openstreetmap"
 FOURSQUARE_API_VERSION = "2025-06-17"
@@ -138,10 +140,22 @@ def _foursquare(latitude: float, longitude: float, radius_m: int, limit: int, ke
 
 def _overpass(latitude: float, longitude: float, radius_m: int, limit: int) -> dict[str, Any]:
     query = _OVERPASS_QUERY.format(radius=radius_m, lat=latitude, lon=longitude)
-    try:
-        payload = post_json(OVERPASS_ENDPOINT, urlencode({"data": query}), timeout=40)
-    except AdapterHTTPError as exc:
-        return unresolved(OVERPASS_PROVIDER, exc.reason)
+    payload = None
+    source = None
+    failures = []
+    for endpoint in OVERPASS_ENDPOINTS:
+        try:
+            payload = post_json(endpoint, urlencode({"data": query}), timeout=40)
+            source = endpoint
+            break
+        except AdapterHTTPError as exc:
+            failures.append(f"{endpoint}:{exc.reason}")
+    if payload is None or source is None:
+        return unresolved(
+            OVERPASS_PROVIDER,
+            failures[-1].rsplit(":", 1)[-1] if failures else "provider_unavailable",
+            attempted_sources=list(OVERPASS_ENDPOINTS),
+        )
 
     items: list[dict[str, Any]] = []
     for element in payload.get("elements") or []:
@@ -174,7 +188,7 @@ def _overpass(latitude: float, longitude: float, radius_m: int, limit: int) -> d
     items.sort(key=lambda item: (item["straight_line_distance_m"], item["name"].casefold()))
     return verified(
         OVERPASS_PROVIDER,
-        OVERPASS_ENDPOINT,
+        source,
         _dedupe(items, limit),
         search_radius_m=radius_m,
         requested_limit=limit,

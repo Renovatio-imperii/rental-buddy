@@ -8,7 +8,7 @@ Task: `task-restaurant-discovery`
 
 - On-demand discovery for any rental search candidate with a verified project coordinate.
 - Foursquare Places as the rating-ranked provider when a server-side key is configured.
-- OpenStreetMap Overpass as a credential-free fallback, explicitly ranked by straight-line distance rather than quality.
+- OpenStreetMap Overpass as a credential-free fallback, with two documented public instances and an explicit straight-line-distance rather than quality ranking.
 - A bounded SQLite cache with fresh, refreshed, stale-fallback, miss, and unresolved states.
 - A `/api/restaurants` endpoint that keeps provider credentials on the server.
 - Up to 30 restaurant pins and a sourced dossier list for the apartment currently tracked on the God's Eye map.
