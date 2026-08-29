@@ -100,52 +100,6 @@
     .hud-br { bottom:12px; right:calc(var(--rail) + 28px); text-align:right; }
     .hud-corner .k { color:rgba(0,255,255,.38); }
 
-    (async () => {
-  try {
-    const response = await fetch('/api/config');
-    const config = await response.json();
-    const nos = config.nosana || {};
-    nosanaConfig = { ...nos, configured: Boolean(nos.configured) };
-  } catch { nosanaConfig = { configured: false }; }
-  if (!nosanaConfig.configured && micButton && !micButton.hasAttribute('aria-disabled')) {
-    micButton.title = 'Speech will be read by the built-in parser: no Nosana endpoint is configured on this server.';
-  }
-})();
-
-/* What the shortlist is currently built from, so a running conversation always
-   says what it is narrowing by rather than leaving it implied. */
-function describeCriteria() {
-  const said = Object.entries(voiceSlots)
-    .filter(([, value]) => value !== '' && value !== undefined)
-    .map(([key, value]) => `${(BRIEF_LABELS[key] || key).toLowerCase()} ${BRIEF_UNITS[key] ? BRIEF_UNITS[key](value) : value}`);
-  return said.length ? `Narrowing by ${said.join(', ')}.` : 'No criteria set yet.';
-}
-
-/* Resolving an area is a local lookup, so the camera can start moving before the
-   search returns. An area the snapshot cannot place is said aloud, not guessed. */
-async function flyToArea(name) {
-  try {
-    const response = await fetch('/api/area?name=' + encodeURIComponent(name));
-    const found = await response.json();
-    if (found.status !== 'verified') {
-      const sentence = `I could not place ${name} on the map, so the search is not restricted to it.`;
-      statusLine.textContent = sentence;
-      say(sentence);
-      return;
-    }
-    if (viewer && sceneReady) {
-      const centre = Cesium.Cartesian3.fromDegrees(found.longitude, found.latitude, 0);
-      camera().flyToBoundingSphere(new Cesium.BoundingSphere(centre, 2200), {
-        duration: 1.6,
-        offset: new Cesium.HeadingPitchRange(camera().heading, Cesium.Math.toRadians(-45), 7000),
-      });
-    }
-    say(`Moving to ${name}.`);
-  } catch {
-    statusLine.textContent = `Could not look up ${name}. The search is not restricted to it.`;
-  }
-}
-
 /* ---------- flight controls ---------- */
     .controls { position:absolute; z-index:6; bottom:12px; left:50%; transform:translateX(-50%);
       display:flex; gap:6px; align-items:center; background:var(--glass-bg); backdrop-filter:blur(12px);
@@ -1130,7 +1084,8 @@ function syncScene(refit) {
   drawTransit();
   viewer.entities.resumeEvents();
   redraw();
-  if (refit) fitContacts();
+  if (refit && !holdAreaView) fitContacts();
+  holdAreaView = false;
 }
 
 /* ---------- amenity layers ----------
@@ -1364,14 +1319,18 @@ function fitContacts(pitchDegrees, headingDegrees) {
   });
 }
 
+/* Selecting a condo puts the camera 200 m off it: close enough that the tower
+   itself is the subject rather than one marker in a block of city. */
+const CONTACT_RANGE = 200;            // metres from the building to the camera
+
 function flyToContact(index) {
   const target = fixes().find(p => p.i === index);
   if (!viewer || !sceneReady || !target) return;
   loadBuildings(target.loc.longitude, target.loc.latitude);
   const centre = Cesium.Cartesian3.fromDegrees(target.loc.longitude, target.loc.latitude, 0);
-  camera().flyToBoundingSphere(new Cesium.BoundingSphere(centre, 240), {
+  camera().flyToBoundingSphere(new Cesium.BoundingSphere(centre, CONTACT_RANGE), {
     duration: 1.8,
-    offset: new Cesium.HeadingPitchRange(camera().heading, Cesium.Math.toRadians(-34), 1200),
+    offset: new Cesium.HeadingPitchRange(camera().heading, Cesium.Math.toRadians(-34), CONTACT_RANGE),
   });
 }
 
@@ -2921,6 +2880,58 @@ async function handleUtterance(transcript) {
     `Nosana read ${heard} field${heard === 1 ? '' : 's'} in ${elapsed} ms. ${describeCriteria()}` +
     (missing.length ? ` Still open: ${missing.map(k => (BRIEF_LABELS[k] || k).toLowerCase()).join(', ')}.` : '');
   await search();
+}
+
+    (async () => {
+  try {
+    const response = await fetch('/api/config');
+    const config = await response.json();
+    const nos = config.nosana || {};
+    nosanaConfig = { ...nos, configured: Boolean(nos.configured) };
+  } catch { nosanaConfig = { configured: false }; }
+  if (!nosanaConfig.configured && micButton && !micButton.hasAttribute('aria-disabled')) {
+    micButton.title = 'Speech will be read by the built-in parser: no Nosana endpoint is configured on this server.';
+  }
+})();
+
+/* What the shortlist is currently built from, so a running conversation always
+   says what it is narrowing by rather than leaving it implied. */
+function describeCriteria() {
+  const said = Object.entries(voiceSlots)
+    .filter(([, value]) => value !== '' && value !== undefined)
+    .map(([key, value]) => `${(BRIEF_LABELS[key] || key).toLowerCase()} ${BRIEF_UNITS[key] ? BRIEF_UNITS[key](value) : value}`);
+  return said.length ? `Narrowing by ${said.join(', ')}.` : 'No criteria set yet.';
+}
+
+/* Set while a spoken area owns the camera, so the search that follows shows its
+   results inside that view instead of snapping back to wherever they happen to
+   be. Cleared by the next scene sync. */
+let holdAreaView = false;
+
+/* Resolving an area is a local lookup, so the camera can start moving before the
+   search returns. An area the snapshot cannot place is said aloud, not guessed. */
+async function flyToArea(name) {
+  try {
+    const response = await fetch('/api/area?name=' + encodeURIComponent(name));
+    const found = await response.json();
+    if (found.status !== 'verified') {
+      const sentence = `I could not place ${name} on the map, so the search is not restricted to it.`;
+      statusLine.textContent = sentence;
+      say(sentence);
+      return;
+    }
+    if (viewer && sceneReady) {
+      holdAreaView = true;
+      const centre = Cesium.Cartesian3.fromDegrees(found.longitude, found.latitude, 0);
+      camera().flyToBoundingSphere(new Cesium.BoundingSphere(centre, 2200), {
+        duration: 1.6,
+        offset: new Cesium.HeadingPitchRange(camera().heading, Cesium.Math.toRadians(-45), 7000),
+      });
+    }
+    say(`Moving to ${name}.`);
+  } catch {
+    statusLine.textContent = `Could not look up ${name}. The search is not restricted to it.`;
+  }
 }
 
 /* ---------- flight controls ---------- */

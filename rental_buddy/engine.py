@@ -20,6 +20,12 @@ class RentalSearch:
     workplace: str = ""
     maximum_commute_minutes: int | None = None
     limit: int = 4
+    # Optional geographic narrowing, applied before the ranking is cut to `limit`.
+    # Filtering afterwards would only ever search the national top of the list,
+    # which silently returns nothing for an area that does not rank nationally.
+    near_latitude: float | None = None
+    near_longitude: float | None = None
+    near_radius_km: float = 3.0
 
 
 def _readonly_connection(path: Path) -> sqlite3.Connection:
@@ -168,6 +174,21 @@ def recommend(search: RentalSearch, database: Path | None = None) -> dict[str, A
         key = str(item[1]["normalized_project"] or item[1]["project"])
         if key not in best_by_project or item[0] > best_by_project[key][0]:
             best_by_project[key] = item
+
+    if search.near_latitude is not None and search.near_longitude is not None:
+        from .adapters import local_locations
+
+        near = local_locations.projects_within(
+            search.near_latitude, search.near_longitude, search.near_radius_km
+        )
+        # None means the snapshot could not be read: leave the ranking alone
+        # rather than reporting an empty area.
+        if near is not None:
+            best_by_project = {
+                key: item for key, item in best_by_project.items() if key in near
+            }
+            if not best_by_project:
+                return _payload(search, [], database, 0)
 
     winners = sorted(best_by_project.values(), key=lambda item: item[0], reverse=True)[: search.limit]
     candidates = [_candidate(search, score, row, metrics) for score, row, metrics in winners]

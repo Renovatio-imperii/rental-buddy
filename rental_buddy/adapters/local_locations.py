@@ -13,6 +13,7 @@ can show the data's vintage rather than implying a fresh check.
 
 from __future__ import annotations
 
+import math
 import sqlite3
 from pathlib import Path
 from typing import Any
@@ -152,3 +153,54 @@ def area_centre(name: str, path: Path | None = None) -> dict[str, Any]:
         longitude=float(row["lon"]),
         query=text,
     )
+
+
+def projects_within(latitude: float, longitude: float, radius_km: float,
+                    path: Path | None = None) -> set[str] | None:
+    """Normalized project names whose snapshot centroid lies within the radius.
+
+    One query over the 2,491 project centroids, so an area can be applied before
+    ranking instead of filtering a handful of already-ranked rows. Returns None
+    when the snapshot is unavailable, which the caller must treat as "cannot
+    filter" rather than "nothing matched".
+    """
+    database = path or locations_db_path()
+    if not database.exists():
+        return None
+    # A degree of latitude is ~111 km; longitude shrinks with the cosine. A
+    # bounding box first keeps the exact test off most rows.
+    lat_pad = radius_km / 111.0
+    lon_pad = radius_km / max(1e-6, 111.0 * math.cos(math.radians(latitude)))
+    try:
+        connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+    except sqlite3.Error:
+        return None
+    try:
+        rows = connection.execute(
+            f"SELECT normalized_project, centroid_latitude, centroid_longitude"
+            f" FROM {_TABLE}"
+            f" WHERE status = 'verified'"
+            f"   AND centroid_latitude BETWEEN ? AND ?"
+            f"   AND centroid_longitude BETWEEN ? AND ?",
+            (latitude - lat_pad, latitude + lat_pad, longitude - lon_pad, longitude + lon_pad),
+        ).fetchall()
+    except sqlite3.Error:
+        return None
+    finally:
+        connection.close()
+
+    near: set[str] = set()
+    for name, lat, lon in rows:
+        if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+            continue
+        if _km_between(latitude, longitude, float(lat), float(lon)) <= radius_km:
+            near.add(str(name))
+    return near
+
+
+def _km_between(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    radius = 6371.0088
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = (math.sin((p2 - p1) / 2) ** 2
+         + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2)
+    return 2 * radius * math.asin(math.sqrt(a))

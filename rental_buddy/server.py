@@ -157,11 +157,10 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                         "source": "district recorded on the packaged rent estimate",
                     }
                 elif area is not None:
-                    result = recommend(replace(search, limit=min(20, max(search.limit * 5, 20))))
-                    pool_size = len(result["candidates"])
                     if area["status"] != "verified":
                         # An area we could not place is reported, not guessed at,
                         # and the unfiltered ranking is returned unchanged.
+                        result = recommend(search)
                         result["summary"]["area_filter"] = {
                             "requested": area_name,
                             "status": "unresolved",
@@ -169,40 +168,33 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                             "provider": area.get("provider"),
                             "effect": "no area filter was applied",
                         }
-                        result["candidates"] = result["candidates"][: search.limit]
                     else:
-                        near = []
-                        unplaced = 0
+                        # Narrow before the ranking is cut, so the shortlist is
+                        # built from the area rather than filtered out of the
+                        # national top of the list.
+                        result = recommend(replace(
+                            search,
+                            near_latitude=area["latitude"],
+                            near_longitude=area["longitude"],
+                            near_radius_km=radius_km,
+                        ))
                         for candidate in result["candidates"]:
                             location = candidate.get("location") or {}
-                            if location.get("status") != "verified":
-                                unplaced += 1
-                                continue
-                            km = _haversine_km(area["latitude"], area["longitude"],
-                                               location["latitude"], location["longitude"])
-                            if km <= radius_km:
-                                candidate["area_distance_km"] = round(km, 2)
-                                near.append((km, candidate))
-                        near.sort(key=lambda pair: pair[0])
-                        result["candidates"] = [c for _, c in near][: search.limit]
+                            if location.get("status") == "verified":
+                                candidate["area_distance_km"] = round(_haversine_km(
+                                    area["latitude"], area["longitude"],
+                                    location["latitude"], location["longitude"]), 2)
                         result["summary"]["area_filter"] = {
                             "requested": area_name,
                             "status": "verified",
                             "centre": {"latitude": round(area["latitude"], 6),
                                        "longitude": round(area["longitude"], 6)},
                             "radius_km": radius_km,
-                            "matched": len(near),
-                            "skipped_without_coordinates": unplaced,
-                            # The engine caps a request at 20 candidates, so the
-                            # area filter narrows the top of the national ranking
-                            # rather than ranking the area itself. A thin result
-                            # means few of the strongest national candidates sit
-                            # in this area, not that the area is empty.
-                            "pool_searched": pool_size,
-                            "pool_note": "filtered from the top 20 nationally ranked candidates, not ranked within the area",
+                            "matched_projects": result["summary"]["matched_projects_before_limit"],
                             "provider": area.get("provider"),
                             "source": area.get("source"),
                             "method": area.get("payload", {}).get("method"),
+                            "applied": "before ranking, so the shortlist is built from the area",
                         }
                 else:
                     result = recommend(search)
