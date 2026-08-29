@@ -1,0 +1,33 @@
+{
+  "built_at": "2026-08-29T06:39:50.624903+00:00",
+  "moe_school_dataset": {
+    "dataset_id": "d_688b934f82c1059ed0a6993d2a829089",
+    "url": "https://data.gov.sg/datasets/d_688b934f82c1059ed0a6993d2a829089/view",
+    "rows": 337
+  },
+  "moe_post_secondary_overview": "https://www.moe.gov.sg/post-secondary/overview",
+  "moe_autonomous_university_reference": "https://www.moe.gov.sg/-/media/files/post-secondary/post-secondary-school-booklet-2021.ashx",
+  "coordinate_provider": {
+    "name": "OneMap Search",
+    "url": "https://www.onemap.gov.sg/apidocs/search"
+  },
+  "higher_education_address_sources": [
+    "https://uas.edu.sg/admissions",
+    "https://uas.edu.sg/contact-us",
+    "https://www.duke-nus.edu.sg/about/contact-us",
+    "https://www.ite.edu.sg/about-ite/colleges/ite-college-central",
+    "https://www.ite.edu.sg/about-ite/colleges/ite-college-east",
+    "https://www.ite.edu.sg/about-ite/colleges/ite-college-west",
+    "https://www.np.edu.sg/about-np/contact",
+    "https://www.ntu.edu.sg/about-us/contact-us",
+    "https://www.nus.edu.sg/contact",
+    "https://www.nyp.edu.sg/contact-us",
+    "https://www.rp.edu.sg/student/campus/getting-to-rp/",
+    "https://www.singaporetech.edu.sg/campus-locations",
+    "https://www.smu.edu.sg/contact",
+    "https://www.sp.edu.sg/about-sp/contact-us",
+    "https://www.suss.edu.sg/contact-us",
+    "https://www.sutd.edu.sg/contact-us/",
+    "https://www.tp.edu.sg/about-tp/contact-us.html"
+  ]
+}
