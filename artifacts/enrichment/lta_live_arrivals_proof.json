@@ -1,0 +1,15 @@
+{
+  "status": "verified",
+  "provider": "lta_datamall",
+  "source": "https://datamall2.mytransport.sg/ltaodataservice/v3/BusArrival?BusStopCode=18051",
+  "checked_at": "2026-08-29T04:25:33.469689+00:00",
+  "payload": {
+    "bus_stop_code": "18051",
+    "services": [
+      {
+        "service": "91",
+        "next_arrival": "2026-08-29T12:27:27+08:00"
+      }
+    ]
+  }
+}

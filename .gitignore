@@ -9,3 +9,5 @@ artifacts/runtime/
 harness/state/*.lock
 harness/state/*.tmp
 
+._*
+.DS_Store

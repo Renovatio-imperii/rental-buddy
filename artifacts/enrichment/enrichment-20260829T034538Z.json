@@ -1,0 +1,652 @@
+{
+  "result": {
+    "schema_version": "rental-buddy-result-1.0",
+    "request": {
+      "monthly_budget": 3500.0,
+      "minimum_sqft": 600.0,
+      "bedrooms": null,
+      "workplace": "SGInnovate",
+      "maximum_commute_minutes": 20
+    },
+    "summary": {
+      "matched_projects_before_limit": 557,
+      "returned_candidates": 4,
+      "rent_truth": "historical signed-rent underwriting",
+      "availability_truth": "unverified until a live-listing adapter succeeds",
+      "commute_truth": "unverified until a routing adapter succeeds",
+      "enrichment": {
+        "enriched_candidates": 3,
+        "commute_verified": 0,
+        "nearby_verified": 3,
+        "workplace_geocode_status": "verified",
+        "ran_at": "2026-08-29T03:45:38.549672+00:00"
+      }
+    },
+    "candidates": [
+      {
+        "candidate_id": "rent-estimate-15438",
+        "building": "CARISSA PARK CONDOMINIUM",
+        "normalized_building": "CARISSA PARK CONDOMINIUM",
+        "district": "17",
+        "recommendation_score": 88.3,
+        "unit_profile": {
+          "bedrooms": 2,
+          "size_sqft": 947,
+          "size_sqm": 88.0,
+          "rental_size_band": "80-90",
+          "size_family": "86-88sqm"
+        },
+        "rental_evidence": {
+          "fair_rent_low": 3185,
+          "fair_rent_expected": 3200,
+          "fair_rent_high": 3380,
+          "rent_psf_expected": 3.38,
+          "sqft_per_1000_rent": 296,
+          "budget_headroom": 300,
+          "confidence_score": 87,
+          "confidence_grade": "A-",
+          "evidence_count": 12,
+          "direct_evidence_count": 12,
+          "latest_contract_month": "2026-07",
+          "evidence_window_months": 3,
+          "method": "same_project_bedroom_band_cluster_estimate_v2",
+          "source_type": "historical_signed_rent_underwriting"
+        },
+        "commute": {
+          "status": "unresolved",
+          "workplace": "SGInnovate",
+          "maximum_minutes": 20,
+          "minutes": null,
+          "mode": null,
+          "source": null,
+          "reason": "network_SSLError",
+          "provider": "osrm_demo_server",
+          "checked_at": "2026-08-29T03:45:26.788388+00:00"
+        },
+        "nearby": {
+          "status": "verified",
+          "bus_stops": [
+            {
+              "name": "Carissa Park",
+              "straight_line_distance_m": 164,
+              "osm_id": "node/3524870836"
+            },
+            {
+              "name": "Avila Gardens",
+              "straight_line_distance_m": 184,
+              "osm_id": "node/2429951964"
+            },
+            {
+              "name": "Before Jalan Batalong",
+              "straight_line_distance_m": 295,
+              "osm_id": "node/410468215"
+            },
+            {
+              "name": "Estella Gardens",
+              "straight_line_distance_m": 299,
+              "osm_id": "node/12612782776"
+            },
+            {
+              "name": "Opposite Palm Isles",
+              "straight_line_distance_m": 302,
+              "osm_id": "node/8323320508"
+            }
+          ],
+          "mrt_stations": [],
+          "groceries": [
+            {
+              "name": "Giant",
+              "straight_line_distance_m": 640,
+              "osm_id": "node/6819728732",
+              "kind": "supermarket"
+            },
+            {
+              "name": "Tampines Mart",
+              "straight_line_distance_m": 656,
+              "osm_id": "node/4883490027",
+              "kind": "supermarket"
+            },
+            {
+              "name": "Ramya Minimart",
+              "straight_line_distance_m": 657,
+              "osm_id": "node/9276836117",
+              "kind": "supermarket"
+            },
+            {
+              "name": "FairPrice",
+              "straight_line_distance_m": 687,
+              "osm_id": "node/9072672145",
+              "kind": "supermarket"
+            },
+            {
+              "name": "7-Eleven",
+              "straight_line_distance_m": 697,
+              "osm_id": "node/4883470842",
+              "kind": "convenience"
+            }
+          ],
+          "schools": [
+            {
+              "name": "Amar Kids",
+              "straight_line_distance_m": 271,
+              "osm_id": "way/345839585"
+            },
+            {
+              "name": "East Spring Secondary School",
+              "straight_line_distance_m": 412,
+              "osm_id": "way/83367684"
+            },
+            {
+              "name": "The Japanese Primary School",
+              "straight_line_distance_m": 600,
+              "osm_id": "way/34403420"
+            },
+            {
+              "name": "East Spring Primary School",
+              "straight_line_distance_m": 711,
+              "osm_id": "way/83358044"
+            },
+            {
+              "name": "White Sands Primary School",
+              "straight_line_distance_m": 751,
+              "osm_id": "way/213593437"
+            }
+          ],
+          "provider": "overpass_openstreetmap",
+          "source": "https://overpass-api.de/api/interpreter",
+          "checked_at": "2026-08-29T03:45:28.320846+00:00",
+          "distance_semantics": "straight_line_only_not_commute"
+        },
+        "availability": {
+          "status": "not_checked",
+          "active_listing_count": null,
+          "checked_at": null,
+          "source": null
+        },
+        "reasons": [
+          "About 947 sqft with an expected historical rent of S$3,200 per month.",
+          "Expected rent is about S$300 below the stated monthly budget.",
+          "Approximately S$3.38 per sqft per month and 296 sqft per S$1,000 of rent.",
+          "A- confidence from 12 supporting signed-rent records; latest evidence 2026-07."
+        ],
+        "warnings": [],
+        "location": {
+          "status": "verified",
+          "latitude": 1.3591209,
+          "longitude": 103.9635254,
+          "provider": "nominatim_openstreetmap",
+          "source": "https://nominatim.openstreetmap.org/search?q=CARISSA%20PARK%20CONDOMINIUM%2C%20Singapore&format=jsonv2&limit=1&countrycodes=sg&addressdetails=0",
+          "checked_at": "2026-08-29T03:45:25.279103+00:00"
+        }
+      },
+      {
+        "candidate_id": "rent-estimate-17345",
+        "building": "CHANGI COURT",
+        "normalized_building": "CHANGI COURT",
+        "district": "16",
+        "recommendation_score": 86.0,
+        "unit_profile": {
+          "bedrooms": 2,
+          "size_sqft": 969,
+          "size_sqm": 90.0,
+          "rental_size_band": "80-90",
+          "size_family": "90-90sqm"
+        },
+        "rental_evidence": {
+          "fair_rent_low": 3225,
+          "fair_rent_expected": 3371,
+          "fair_rent_high": 3480,
+          "rent_psf_expected": 3.48,
+          "sqft_per_1000_rent": 287,
+          "budget_headroom": 129,
+          "confidence_score": 92,
+          "confidence_grade": "A",
+          "evidence_count": 10,
+          "direct_evidence_count": 10,
+          "latest_contract_month": "2026-07",
+          "evidence_window_months": 3,
+          "method": "same_project_bedroom_band_size_family_cluster_v2",
+          "source_type": "historical_signed_rent_underwriting"
+        },
+        "commute": {
+          "status": "unresolved",
+          "workplace": "SGInnovate",
+          "maximum_minutes": 20,
+          "minutes": null,
+          "mode": null,
+          "source": null,
+          "reason": "network_SSLError",
+          "provider": "osrm_demo_server",
+          "checked_at": "2026-08-29T03:45:31.206123+00:00"
+        },
+        "nearby": {
+          "status": "verified",
+          "bus_stops": [
+            {
+              "name": "Changi Court",
+              "straight_line_distance_m": 87,
+              "osm_id": "node/410481747"
+            },
+            {
+              "name": "Opposite Changi Court",
+              "straight_line_distance_m": 111,
+              "osm_id": "node/410481728"
+            },
+            {
+              "name": "Upper Changi Station/Opposite Singapore University of Technology and Design",
+              "straight_line_distance_m": 274,
+              "osm_id": "node/410481754"
+            },
+            {
+              "name": "Upper Changi Station/Singapore University of Technology and Design",
+              "straight_line_distance_m": 320,
+              "osm_id": "node/9721975028"
+            },
+            {
+              "name": "Mera Terrace Playground",
+              "straight_line_distance_m": 371,
+              "osm_id": "node/410481755"
+            }
+          ],
+          "mrt_stations": [
+            {
+              "name": "Simei",
+              "straight_line_distance_m": 1060,
+              "osm_id": "node/1767623973"
+            }
+          ],
+          "groceries": [
+            {
+              "name": "Pick & Go",
+              "straight_line_distance_m": 289,
+              "osm_id": "node/9457223908",
+              "kind": "supermarket"
+            },
+            {
+              "name": "UglyFood",
+              "straight_line_distance_m": 290,
+              "osm_id": "node/9457223909",
+              "kind": "supermarket"
+            },
+            {
+              "name": "7-Eleven",
+              "straight_line_distance_m": 520,
+              "osm_id": "node/8709291802",
+              "kind": "convenience"
+            },
+            {
+              "name": "FairPrice",
+              "straight_line_distance_m": 793,
+              "osm_id": "node/6774619956",
+              "kind": "supermarket"
+            }
+          ],
+          "schools": [
+            {
+              "name": "East Spring Primary School",
+              "straight_line_distance_m": 1073,
+              "osm_id": "way/83358044"
+            }
+          ],
+          "provider": "overpass_openstreetmap",
+          "source": "https://overpass-api.de/api/interpreter",
+          "checked_at": "2026-08-29T03:45:32.743900+00:00",
+          "distance_semantics": "straight_line_only_not_commute"
+        },
+        "availability": {
+          "status": "not_checked",
+          "active_listing_count": null,
+          "checked_at": null,
+          "source": null
+        },
+        "reasons": [
+          "About 969 sqft with an expected historical rent of S$3,371 per month.",
+          "Expected rent is about S$129 below the stated monthly budget.",
+          "Approximately S$3.48 per sqft per month and 287 sqft per S$1,000 of rent.",
+          "A confidence from 10 supporting signed-rent records; latest evidence 2026-07."
+        ],
+        "warnings": [
+          "POSSIBLE_LAYOUT_JUMP"
+        ],
+        "location": {
+          "status": "verified",
+          "latitude": 1.34333,
+          "longitude": 103.9629035,
+          "provider": "nominatim_openstreetmap",
+          "source": "https://nominatim.openstreetmap.org/search?q=CHANGI%20COURT%2C%20Singapore&format=jsonv2&limit=1&countrycodes=sg&addressdetails=0",
+          "checked_at": "2026-08-29T03:45:29.770681+00:00"
+        }
+      },
+      {
+        "candidate_id": "rent-estimate-15194",
+        "building": "RIVERSAILS",
+        "normalized_building": "RIVERSAILS",
+        "district": "19",
+        "recommendation_score": 85.4,
+        "unit_profile": {
+          "bedrooms": 2,
+          "size_sqft": 883,
+          "size_sqm": 82.0,
+          "rental_size_band": "80-90",
+          "size_family": "81-82sqm"
+        },
+        "rental_evidence": {
+          "fair_rent_low": 3400,
+          "fair_rent_expected": 3500,
+          "fair_rent_high": 3500,
+          "rent_psf_expected": 3.97,
+          "sqft_per_1000_rent": 252,
+          "budget_headroom": 0,
+          "confidence_score": 96,
+          "confidence_grade": "A+",
+          "evidence_count": 15,
+          "direct_evidence_count": 15,
+          "latest_contract_month": "2026-07",
+          "evidence_window_months": 3,
+          "method": "same_project_bedroom_band_size_family_cluster_v2",
+          "source_type": "historical_signed_rent_underwriting"
+        },
+        "commute": {
+          "status": "unresolved",
+          "workplace": "SGInnovate",
+          "maximum_minutes": 20,
+          "minutes": null,
+          "mode": null,
+          "source": null,
+          "reason": "network_SSLError",
+          "provider": "osrm_demo_server",
+          "checked_at": "2026-08-29T03:45:36.049224+00:00"
+        },
+        "nearby": {
+          "status": "verified",
+          "bus_stops": [
+            {
+              "name": "Opposite Blk 477A",
+              "straight_line_distance_m": 56,
+              "osm_id": "node/410483069"
+            },
+            {
+              "name": "Blk 477A",
+              "straight_line_distance_m": 97,
+              "osm_id": "node/410482606"
+            },
+            {
+              "name": "Opposite Austville Residences",
+              "straight_line_distance_m": 173,
+              "osm_id": "node/3782889293"
+            },
+            {
+              "name": "Austville Residences",
+              "straight_line_distance_m": 236,
+              "osm_id": "node/3782892989"
+            },
+            {
+              "name": "Before Blk 471B",
+              "straight_line_distance_m": 263,
+              "osm_id": "node/3553871396"
+            }
+          ],
+          "mrt_stations": [],
+          "groceries": [
+            {
+              "name": "FairPrice",
+              "straight_line_distance_m": 166,
+              "osm_id": "node/6258864486",
+              "kind": "supermarket"
+            },
+            {
+              "name": "Sheng Siong Supermarket",
+              "straight_line_distance_m": 718,
+              "osm_id": "node/391291543",
+              "kind": "supermarket"
+            },
+            {
+              "name": "Lim's Provisions",
+              "straight_line_distance_m": 722,
+              "osm_id": "node/2990751456",
+              "kind": "convenience"
+            },
+            {
+              "name": "Cheers",
+              "straight_line_distance_m": 793,
+              "osm_id": "node/369129230",
+              "kind": "convenience"
+            },
+            {
+              "name": "7-Eleven",
+              "straight_line_distance_m": 795,
+              "osm_id": "node/369124085",
+              "kind": "convenience"
+            }
+          ],
+          "schools": [
+            {
+              "name": "Serangoon Secondary School",
+              "straight_line_distance_m": 410,
+              "osm_id": "way/293503101"
+            },
+            {
+              "name": "North Vista Secondary School",
+              "straight_line_distance_m": 574,
+              "osm_id": "way/182869122"
+            },
+            {
+              "name": "CHIJ (Our Lady of the Nativity) Primary School",
+              "straight_line_distance_m": 824,
+              "osm_id": "way/32696401"
+            },
+            {
+              "name": "North Vista Primary School",
+              "straight_line_distance_m": 894,
+              "osm_id": "way/292420432"
+            },
+            {
+              "name": "Punggol Primary School",
+              "straight_line_distance_m": 895,
+              "osm_id": "way/32696453"
+            }
+          ],
+          "provider": "overpass_openstreetmap",
+          "source": "https://overpass-api.de/api/interpreter",
+          "checked_at": "2026-08-29T03:45:37.444470+00:00",
+          "distance_semantics": "straight_line_only_not_commute"
+        },
+        "availability": {
+          "status": "not_checked",
+          "active_listing_count": null,
+          "checked_at": null,
+          "source": null
+        },
+        "reasons": [
+          "About 883 sqft with an expected historical rent of S$3,500 per month.",
+          "Expected rent is about S$0 below the stated monthly budget.",
+          "Approximately S$3.97 per sqft per month and 252 sqft per S$1,000 of rent.",
+          "A+ confidence from 15 supporting signed-rent records; latest evidence 2026-07."
+        ],
+        "warnings": [
+          "POSSIBLE_LAYOUT_JUMP"
+        ],
+        "location": {
+          "status": "verified",
+          "latitude": 1.3785765,
+          "longitude": 103.9027538,
+          "provider": "nominatim_openstreetmap",
+          "source": "https://nominatim.openstreetmap.org/search?q=RIVERSAILS%2C%20Singapore&format=jsonv2&limit=1&countrycodes=sg&addressdetails=0",
+          "checked_at": "2026-08-29T03:45:34.544501+00:00"
+        }
+      },
+      {
+        "candidate_id": "rent-estimate-18067",
+        "building": "CHANGI GREEN",
+        "normalized_building": "CHANGI GREEN",
+        "district": "16",
+        "recommendation_score": 85.2,
+        "unit_profile": {
+          "bedrooms": 2,
+          "size_sqft": 1066,
+          "size_sqm": 99.0,
+          "rental_size_band": "90-100",
+          "size_family": "98-99sqm"
+        },
+        "rental_evidence": {
+          "fair_rent_low": 3400,
+          "fair_rent_expected": 3465,
+          "fair_rent_high": 3560,
+          "rent_psf_expected": 3.25,
+          "sqft_per_1000_rent": 308,
+          "budget_headroom": 35,
+          "confidence_score": 93,
+          "confidence_grade": "A",
+          "evidence_count": 8,
+          "direct_evidence_count": 8,
+          "latest_contract_month": "2026-07",
+          "evidence_window_months": 3,
+          "method": "same_project_bedroom_band_size_family_cluster_v2",
+          "source_type": "historical_signed_rent_underwriting"
+        },
+        "commute": {
+          "status": "not_enriched",
+          "workplace": "SGInnovate",
+          "maximum_minutes": 20,
+          "minutes": null,
+          "mode": null,
+          "source": null
+        },
+        "nearby": {
+          "status": "not_enriched",
+          "bus_stops": [],
+          "mrt_stations": [],
+          "groceries": [],
+          "schools": []
+        },
+        "availability": {
+          "status": "not_checked",
+          "active_listing_count": null,
+          "checked_at": null,
+          "source": null
+        },
+        "reasons": [
+          "About 1,066 sqft with an expected historical rent of S$3,465 per month.",
+          "Expected rent is about S$35 below the stated monthly budget.",
+          "Approximately S$3.25 per sqft per month and 308 sqft per S$1,000 of rent.",
+          "A confidence from 8 supporting signed-rent records; latest evidence 2026-07."
+        ],
+        "warnings": [
+          "POSSIBLE_LAYOUT_JUMP"
+        ]
+      }
+    ],
+    "provenance": {
+      "runtime_database": "rental_intelligence.db",
+      "estimate_table": "project_unit_rent_estimates",
+      "important_caveat": "A building/unit profile recommendation is not proof of an active listing."
+    }
+  },
+  "enrichment_log": {
+    "workplace_geocode": {
+      "status": "verified",
+      "provider": "nominatim_openstreetmap",
+      "source": "https://nominatim.openstreetmap.org/search?q=SGInnovate%2C%20Singapore&format=jsonv2&limit=1&countrycodes=sg&addressdetails=0",
+      "checked_at": "2026-08-29T03:45:23.569829+00:00",
+      "payload": {
+        "matched_name": "SGInnovate, 32, Carpenter Street, Boat Quay, Singapore River, Central Region, Singapore, 059911, Singapore",
+        "osm_id": 10992300848
+      },
+      "latitude": 1.2881219,
+      "longitude": 103.847603,
+      "query": "SGInnovate"
+    },
+    "candidates": [
+      {
+        "candidate_id": "rent-estimate-15438",
+        "building": "CARISSA PARK CONDOMINIUM",
+        "building_geocode": {
+          "status": "verified",
+          "provider": "nominatim_openstreetmap",
+          "source": "https://nominatim.openstreetmap.org/search?q=CARISSA%20PARK%20CONDOMINIUM%2C%20Singapore&format=jsonv2&limit=1&countrycodes=sg&addressdetails=0",
+          "checked_at": "2026-08-29T03:45:25.279103+00:00",
+          "payload": {
+            "matched_name": "Carissa Park Condominium, Pasir Ris, East Region, Singapore",
+            "osm_id": 42063702
+          },
+          "latitude": 1.3591209,
+          "longitude": 103.9635254,
+          "query": "CARISSA PARK CONDOMINIUM, Singapore"
+        },
+        "route": {
+          "status": "unresolved",
+          "provider": "osrm_demo_server",
+          "reason": "network_SSLError",
+          "checked_at": "2026-08-29T03:45:26.788388+00:00",
+          "mode": "driving"
+        },
+        "nearby": {
+          "status": "verified",
+          "provider": "overpass_openstreetmap",
+          "reason": null,
+          "checked_at": "2026-08-29T03:45:28.320846+00:00"
+        }
+      },
+      {
+        "candidate_id": "rent-estimate-17345",
+        "building": "CHANGI COURT",
+        "building_geocode": {
+          "status": "verified",
+          "provider": "nominatim_openstreetmap",
+          "source": "https://nominatim.openstreetmap.org/search?q=CHANGI%20COURT%2C%20Singapore&format=jsonv2&limit=1&countrycodes=sg&addressdetails=0",
+          "checked_at": "2026-08-29T03:45:29.770681+00:00",
+          "payload": {
+            "matched_name": "Changi Court, Changi Business Park, Tampines, East Region, Singapore",
+            "osm_id": 34403477
+          },
+          "latitude": 1.34333,
+          "longitude": 103.9629035,
+          "query": "CHANGI COURT, Singapore"
+        },
+        "route": {
+          "status": "unresolved",
+          "provider": "osrm_demo_server",
+          "reason": "network_SSLError",
+          "checked_at": "2026-08-29T03:45:31.206123+00:00",
+          "mode": "driving"
+        },
+        "nearby": {
+          "status": "verified",
+          "provider": "overpass_openstreetmap",
+          "reason": null,
+          "checked_at": "2026-08-29T03:45:32.743900+00:00"
+        }
+      },
+      {
+        "candidate_id": "rent-estimate-15194",
+        "building": "RIVERSAILS",
+        "building_geocode": {
+          "status": "verified",
+          "provider": "nominatim_openstreetmap",
+          "source": "https://nominatim.openstreetmap.org/search?q=RIVERSAILS%2C%20Singapore&format=jsonv2&limit=1&countrycodes=sg&addressdetails=0",
+          "checked_at": "2026-08-29T03:45:34.544501+00:00",
+          "payload": {
+            "matched_name": "Riversails, Hougang, North-east Region, Singapore, 534032, Singapore",
+            "osm_id": 305950843
+          },
+          "latitude": 1.3785765,
+          "longitude": 103.9027538,
+          "query": "RIVERSAILS, Singapore"
+        },
+        "route": {
+          "status": "unresolved",
+          "provider": "osrm_demo_server",
+          "reason": "network_SSLError",
+          "checked_at": "2026-08-29T03:45:36.049224+00:00",
+          "mode": "driving"
+        },
+        "nearby": {
+          "status": "verified",
+          "provider": "overpass_openstreetmap",
+          "reason": null,
+          "checked_at": "2026-08-29T03:45:37.444470+00:00"
+        }
+      }
+    ]
+  }
+}
