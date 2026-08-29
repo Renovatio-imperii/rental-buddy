@@ -34,6 +34,7 @@ from .adapters import nosana_voice
 from .places_store import amenities_for_project
 from .restaurant_store import discover_for_project
 from .school_store import schools_for_project
+from .fitness_store import fitness_for_project
 
 
 class RentalBuddyHandler(BaseHTTPRequestHandler):
@@ -260,6 +261,17 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                 if not project:
                     raise ValueError("project is required")
                 self._send_json(schools_for_project(
+                    project,
+                    radius_m=int(query.get("radius_m", [3000])[0]),
+                    limit=int(query.get("limit", [30])[0]),
+                ))
+                return
+            if parsed.path == "/api/fitness":
+                query = parse_qs(parsed.query)
+                project = str(query.get("project", [""])[0]).strip()
+                if not project:
+                    raise ValueError("project is required")
+                self._send_json(fitness_for_project(
                     project,
                     radius_m=int(query.get("radius_m", [3000])[0]),
                     limit=int(query.get("limit", [30])[0]),

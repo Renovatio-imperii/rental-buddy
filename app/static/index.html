@@ -250,6 +250,14 @@
     .school-more { margin-top:6px; }
     .school-more summary { cursor:pointer; font-family:var(--font-mono); font-size:9px; color:#7aa7ff;
       padding:5px 2px; list-style-position:inside; }
+    .fitness-list { display:grid; gap:5px; margin-top:7px; }
+    .fitness-row { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:baseline;
+      padding:6px 7px; border-radius:6px; color:inherit; text-align:left; background:rgba(56,224,139,.055);
+      border:1px solid rgba(56,224,139,.16); cursor:pointer; }
+    .fitness-row b { min-width:0; overflow-wrap:anywhere; font-size:11.5px; }
+    .fitness-row span { white-space:nowrap; font-family:var(--font-mono); font-size:8.8px; color:#38e08b; }
+    .fitness-row:hover, .fitness-row:focus-visible { outline:none; border-color:#38e08b; background:rgba(56,224,139,.12); }
+    .fitness-more summary { cursor:pointer; font-family:var(--font-mono); font-size:9px; color:#38e08b; padding:6px 2px; }
     .place-action { width:100%; display:flex; justify-content:space-between; gap:12px; align-items:center;
       border:1px solid rgba(0,212,255,.24); border-radius:7px; padding:8px 9px; color:inherit;
       background:rgba(0,212,255,.065); cursor:pointer; text-align:left; }
@@ -580,6 +588,7 @@ const plotNote = document.querySelector('#plot-note');
 const state = { candidates: [], workplace: null, tracked: null, searched: false };
 const schoolLoads = new Map();
 const restaurantLoads = new Map();
+const fitnessLoads = new Map();
 let viewer = null;
 let sceneReady = false;
 let pendingRender = false;
@@ -1104,8 +1113,10 @@ const AMENITY_LAYERS = [
     tag: it => String(it.name || '').toUpperCase() },
   { key: 'food', label: 'Food', colour: '#ff8fa3', size: 6,
     tag: it => String(it.name || '').toUpperCase() },
+  { key: 'fitness', label: 'Gyms', colour: '#38e08b', size: 7,
+    tag: it => String(it.name || '').toUpperCase() },
 ];
-const layerOn = { transit: true, mrt: true, shops: true, schools: true, food: true };
+const layerOn = { transit: true, mrt: true, shops: true, schools: true, food: true, fitness: true };
 
 const hasFix = it => Number.isFinite(it.latitude) && Number.isFinite(it.longitude);
 
@@ -1115,6 +1126,7 @@ function amenityPoints(c) {
   const n = c.nearby || {};
   const schools = c.schools || {};
   const restaurants = c.restaurants || {};
+  const fitness = c.fitness || {};
   const verified = n.status === 'verified';
   const raw = {
     transit: verified ? (n.bus_stops || []) : [],
@@ -1126,6 +1138,7 @@ function amenityPoints(c) {
       : (!schools.status && verified ? (n.schools || []) : []),
     // `items` is the restaurant API contract; `places` keeps older artifacts loadable.
     food: restaurants.status === 'verified' ? (restaurants.items || restaurants.places || []) : [],
+    fitness: fitness.status === 'verified' ? (fitness.items || []) : [],
   };
   const out = {};
   let skipped = 0;
@@ -1609,6 +1622,26 @@ function availabilityLayer(candidate) {
   return layer('pending', escapeHtml(a.status), 'Availability', 'Status reported without live proof; treated as unchecked. This profile is not a listing.');
 }
 
+function fitnessLayer(candidate) {
+  const fitness = candidate.fitness || {};
+  const items = fitness.items || [];
+  if (fitness.status === 'verified') {
+    const row = item => `<button type="button" class="fitness-row chip-click" data-amenity="fitness"
+      data-name="${escapeHtml(item.name)}" data-lat="${item.latitude}" data-lon="${item.longitude}"
+      data-distance="${escapeHtml(String(item.straight_line_distance_m ?? ''))}">
+      <b>${escapeHtml(item.name)}</b><span>${escapeHtml(String(item.category || 'fitness').replace(/_/g,' '))} · ${escapeHtml(String(item.straight_line_distance_m))}m*</span></button>`;
+    const first = items.slice(0, 5).map(row).join('');
+    const rest = items.slice(5).map(row).join('');
+    const more = rest ? `<details class="fitness-more"><summary>Show ${items.length - 5} more gyms & studios</summary><div class="fitness-list">${rest}</div></details>` : '';
+    return layer('verified', `${items.length} sourced`, 'Gyms & studios',
+      first ? `<div class="fitness-list">${first}</div>${more}` : 'No fitness locations found in the search radius.',
+      `${fitness.provider || 'fitness location dataset'}${checkedAt(fitness.checked_at)} · nearest mapped locations · *straight-line distance`);
+  }
+  if (fitness.status === 'loading') return layer('pending', 'acquiring', 'Gyms & studios', 'Loading nearby fitness locations.');
+  if (fitness.status === 'unresolved') return layer('unresolved', 'unresolved', 'Gyms & studios', 'Fitness locations are unavailable for this property.');
+  return layer('pending', 'pending', 'Gyms & studios', 'Nearby gyms and studios load automatically.');
+}
+
 /* ---------- contacts roster ---------- */
 function pips(candidate) {
   const grade = s => s === 'verified' ? 'ok' : s === 'unresolved' ? 'bad' : '';
@@ -1692,7 +1725,7 @@ function renderDossier() {
     ${dossierSection('03', 'Map and commute',
       workplaceLayer() + commuteLayer(candidate))}
     ${dossierSection('04', 'What is nearby',
-      nearbyLayer(candidate) + schoolsLayer(candidate) + restaurantsLayer(candidate))}
+      nearbyLayer(candidate) + schoolsLayer(candidate) + restaurantsLayer(candidate) + fitnessLayer(candidate))}
   </div>`;
 }
 
@@ -1709,6 +1742,7 @@ function track(i) {
     flyToContact(state.tracked);
     void ensureSchools(state.tracked);
     void ensureRestaurants(state.tracked);
+    void ensureFitness(state.tracked);
   }
 }
 
@@ -1974,6 +2008,41 @@ async function hydrateRestaurants(candidates = state.candidates.slice()) {
   }
 }
 
+async function ensureFitness(index) {
+  const candidate = state.candidates[index];
+  if (!candidate) return;
+  const existing = candidate.fitness || {};
+  if (existing.status === 'verified' || existing.status === 'unresolved') return;
+  if (fitnessLoads.has(candidate)) return fitnessLoads.get(candidate);
+  candidate.fitness = { status:'loading', provider:'singapore_fitness_locations', items:[] };
+  if (state.candidates[state.tracked] === candidate) renderDossier();
+  const params = new URLSearchParams({ project:candidate.normalized_building || candidate.building, radius_m:'3000', limit:'30' });
+  const pending = (async () => {
+    try {
+      const response = await fetch(`/api/fitness?${params}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `Fitness lookup failed (HTTP ${response.status})`);
+      candidate.fitness = data.fitness || { status:'unresolved', provider:'singapore_fitness_locations', items:[] };
+    } catch (error) {
+      candidate.fitness = { status:'unresolved', provider:'singapore_fitness_locations', reason:String(error.message || error), items:[] };
+    } finally {
+      fitnessLoads.delete(candidate);
+      renderContacts();
+      if (state.candidates[state.tracked] === candidate) { renderDossier(); renderLayerToggles(); }
+      syncScene(false);
+    }
+  })();
+  fitnessLoads.set(candidate, pending);
+  return pending;
+}
+
+async function hydrateFitness(candidates = state.candidates.slice()) {
+  for (const candidate of candidates) {
+    const index = state.candidates.indexOf(candidate);
+    if (index >= 0) await ensureFitness(index);
+  }
+}
+
 /* ---------- render pipeline ---------- */
 function renderResult(data, sourceNote) {
   state.searched = true;
@@ -1991,7 +2060,7 @@ function renderResult(data, sourceNote) {
   renderPlotNote();
   renderLayerToggles();
   syncScene(true);
-  void hydrateAmenities().then(hydrateSchools).then(hydrateRestaurants);
+  void hydrateAmenities().then(hydrateSchools).then(hydrateRestaurants).then(hydrateFitness);
   void hydrateCommutes();
 }
 

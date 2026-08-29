@@ -201,6 +201,15 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("Show ${items.length - 5} more schools", self.html)
         self.assertIn('class="school-row chip-click"', self.html)
 
+    def test_fitness_dossier_loads_below_restaurants_with_fly_to(self) -> None:
+        self.assertIn("function fitnessLayer", self.html)
+        self.assertIn("function ensureFitness", self.html)
+        self.assertIn("/api/fitness?", self.html)
+        self.assertIn("restaurantsLayer(candidate) + fitnessLayer(candidate)", self.html)
+        self.assertIn('class="fitness-row chip-click"', self.html)
+        self.assertIn('data-amenity="fitness"', self.html)
+        self.assertIn("{ key: 'fitness', label: 'Gyms'", self.html)
+
     def test_mobile_breakpoints_present(self) -> None:
         self.assertIn("@media (max-width:900px)", self.html)
         self.assertIn("@media (max-width:560px)", self.html)
