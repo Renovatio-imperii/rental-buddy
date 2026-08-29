@@ -345,17 +345,29 @@ function computeView() {
   const minY = Math.min(...ys), maxY = Math.max(...ys);
   const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2;
 
+  const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
+
+  // On wide screens the rails float over the plot, so contacts have to be fitted
+  // into the clear band between them or they end up hidden behind a panel.
+  const overlaid = window.matchMedia('(min-width:901px)').matches;
+  const railWidth = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rail')) || 340;
+  const insetX = Math.min(overlaid ? railWidth + 30 : 14, w * 0.42);
+  const insetY = Math.min(56, h * 0.3);
+  const usableW = Math.max(40, w - insetX * 2);
+  const usableH = Math.max(40, h - insetY * 2);
+
   // A floor only guards the single-point case; ~2.5 km across.
   const floor = 0.00007;
-  let spanX = Math.max(maxX - minX, floor) * 1.55;
-  let spanY = Math.max(maxY - minY, floor) * 1.55;
+  const spreadX = Math.max(maxX - minX, floor);
+  const spreadY = Math.max(maxY - minY, floor);
 
-  // Match the canvas aspect so the projection is never stretched.
-  const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
-  const aspect = w / h;
-  if (spanX / spanY < aspect) spanX = spanY * aspect; else spanY = spanX / aspect;
+  // One scale for both axes keeps the projection square; the margin stops a
+  // contact from sitting exactly on the edge of the clear band.
+  const scale = Math.max(spreadX / usableW, spreadY / usableH) * 1.25;
 
-  view = { minX: cx - spanX / 2, minY: cy - spanY / 2, spanX, spanY, w, h };
+  // The insets are symmetric, so the fitted centre stays the canvas centre.
+  view = { minX: cx - (w / 2) * scale, minY: cy - (h / 2) * scale,
+           spanX: scale * w, spanY: scale * h, w, h };
 }
 
 const toPx = (lon, lat) => view
