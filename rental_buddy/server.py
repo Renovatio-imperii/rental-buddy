@@ -13,7 +13,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .board import BoardError, claim_task, integrate_task, load_board, review_task, update_task
-from .config import DEFAULT_STATIC_DIR
+from .config import DEFAULT_STATIC_DIR, load_env_file
 from .engine import RentalSearch, database_stats, recommend
 from .lifestyle import (
     FILTERS_BY_KEY,
@@ -223,6 +223,10 @@ def main() -> None:
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
+    # A key in .env is useless if the process never reads it.
+    loaded = load_env_file()
+    if loaded:
+        print(f"Loaded from .env: {', '.join(loaded)}")
     server = ThreadingHTTPServer((args.host, args.port), RentalBuddyHandler)
     print(f"Rental Buddy listening on http://{args.host}:{args.port}")
     print("Health: /api/health | Recommendations: /api/recommendations | Restaurants: /api/restaurants | Board: /api/board")

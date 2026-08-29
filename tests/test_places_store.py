@@ -115,3 +115,38 @@ class ServerAmenityAttachmentTests(unittest.TestCase):
         result = {"candidates": [{"building": "NO SUCH BUILDING XYZ", "nearby": {"status": "not_enriched"}}]}
         _attach_offline_amenities(result)
         self.assertEqual(result["candidates"][0]["nearby"]["status"], "unresolved")
+
+
+class EnvFileTests(unittest.TestCase):
+    """A key sitting in .env has to reach the process, or the browser is told
+    no key is configured and the scene silently drops to the 2D fallback."""
+
+    def test_env_file_values_load_without_overwriting_real_env(self) -> None:
+        import os
+        import tempfile
+        from pathlib import Path as P
+
+        from rental_buddy.config import load_env_file
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = P(tmp) / ".env"
+            path.write_text(
+                "# comment\n\nGOOGLE_MAPS_API_KEY=from-file\n"
+                'QUOTED_KEY="quoted-value"\nALREADY_SET=from-file\nMALFORMED\n',
+                encoding="utf-8",
+            )
+            with mock.patch.dict(os.environ, {"ALREADY_SET": "from-environment"}, clear=False):
+                loaded = load_env_file(path)
+                self.assertIn("GOOGLE_MAPS_API_KEY", loaded)
+                self.assertEqual(os.environ["GOOGLE_MAPS_API_KEY"], "from-file")
+                self.assertEqual(os.environ["QUOTED_KEY"], "quoted-value")
+                # An explicitly exported value always wins.
+                self.assertEqual(os.environ["ALREADY_SET"], "from-environment")
+                del os.environ["GOOGLE_MAPS_API_KEY"], os.environ["QUOTED_KEY"]
+
+    def test_missing_env_file_is_not_an_error(self) -> None:
+        from pathlib import Path as P
+
+        from rental_buddy.config import load_env_file
+
+        self.assertEqual(load_env_file(P("/nonexistent/.env")), [])

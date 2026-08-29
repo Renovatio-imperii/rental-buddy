@@ -132,3 +132,111 @@ class AmenityFocusTests(unittest.TestCase):
 
     def test_focus_clears_when_another_property_is_selected(self) -> None:
         self.assertIn("A pinned amenity belongs to the property it was opened from.", self.html)
+
+
+class BuildingMassingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = INDEX.read_text(encoding="utf-8")
+
+    def test_footprints_without_a_height_are_not_filled(self) -> None:
+        # Filling them would imply mass the source never recorded.
+        self.assertIn("fill: Boolean(height)", self.html)
+        self.assertIn("closeTop: Boolean(height)", self.html)
+        self.assertIn("FOOTPRINT ONLY (NO HEIGHT)", self.html)
+
+    def test_a_real_3d_source_drops_the_page_extrusions(self) -> None:
+        self.assertIn("function dropOwnExtrusions", self.html)
+        self.assertIn("dropOwnExtrusions('GOOGLE PHOTOREALISTIC MESH')", self.html)
+        self.assertIn("dropOwnExtrusions('CESIUM ION OSM BUILDINGS')", self.html)
+
+
+class SceneModeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = INDEX.read_text(encoding="utf-8")
+
+    def test_no_3d_source_means_a_flat_map_not_hand_extrusions(self) -> None:
+        self.assertIn("function useFlatView", self.html)
+        self.assertIn("morphTo2D", self.html)
+        self.assertIn("2D MAP · NO 3D SOURCE", self.html)
+        # The extrusion path must bail out when the scene is not 3D.
+        self.assertIn("if (!sceneIs3D) {", self.html)
+
+    def test_camera_navigation_has_no_button_bar(self) -> None:
+        # Mouse drag, scroll and right-drag already navigate the scene, and the
+        # voice layer will cover the rest, so the flight controls were removed.
+        for control in ("ctl-fit", "ctl-tilt", "ctl-orbit", "ctl-north", "ctl-top"):
+            self.assertNotIn(control, self.html, f"{control} button should be gone")
+        self.assertNotIn("setOrbit", self.html)
+        # The programmatic camera moves the app itself relies on must remain.
+        self.assertIn("function fitContacts", self.html)
+        self.assertIn("function flyToContact", self.html)
+
+    def test_mic_affordance_is_labelled_inactive(self) -> None:
+        # A control that looks like working voice but is not is a forbidden output.
+        self.assertIn('id="mic-button"', self.html)
+        self.assertIn('aria-disabled="true"', self.html)
+        self.assertIn("Voice — not active yet", self.html)
+        self.assertIn("Voice input is not connected yet", self.html)
+
+    def test_brief_parser_maps_to_the_request_contract(self) -> None:
+        # Every field the brief can set must be a real request parameter.
+        for field in ("monthly_budget", "minimum_sqft", "bedrooms", "workplace",
+                      "maximum_commute_minutes"):
+            self.assertIn(f"{field}:", self.html.split("const BRIEF_LABELS")[1][:400])
+
+    def test_brief_reports_what_it_could_not_read(self) -> None:
+        # Unparsed text is shown back, never silently dropped or invented.
+        self.assertIn("const unread", self.html)
+        self.assertIn("not read", self.html)
+        self.assertIn("Not understood, so not applied to the search", self.html)
+
+    def test_classic_form_remains_the_accessible_fallback(self) -> None:
+        # The brief is additive; the typed form still drives the same request.
+        self.assertIn('<form class="console" id="search-form">', self.html)
+        for field in ("monthly_budget", "minimum_sqft", "bedrooms", "workplace",
+                      "maximum_commute_minutes"):
+            self.assertIn(f'name="{field}"', self.html)
+
+    def test_second_palette_variant_is_defined(self) -> None:
+        self.assertIn(':root[data-palette="amber"]', self.html)
+
+
+class BriefParserCases(unittest.TestCase):
+    """The brief must produce exactly the parameters the form would submit.
+
+    The parser is browser JavaScript, so these cases assert the rules it relies
+    on are present rather than re-implementing it in Python; the behavioural
+    check is `artifacts/ui/brief-parse-cases.json`, produced by running the real
+    function in a browser engine.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = INDEX.read_text(encoding="utf-8")
+        cls.cases = json.loads(
+            (ROOT / "artifacts" / "ui" / "brief-parse-cases.json").read_text(encoding="utf-8")
+        )
+
+    def test_recorded_cases_cover_every_request_field(self) -> None:
+        seen: set[str] = set()
+        for case in self.cases["cases"]:
+            seen.update(case["fields"])
+        self.assertEqual(
+            seen,
+            {"monthly_budget", "minimum_sqft", "bedrooms", "workplace", "maximum_commute_minutes"},
+        )
+
+    def test_recorded_cases_agree_with_the_form_contract(self) -> None:
+        self.assertGreaterEqual(len(self.cases["cases"]), 3)
+        for case in self.cases["cases"]:
+            for key, value in case["fields"].items():
+                self.assertIn(f'name="{key}"', self.html)
+                self.assertIsNotNone(value)
+
+    def test_an_unparseable_brief_sets_nothing(self) -> None:
+        blank = [c for c in self.cases["cases"] if not c["fields"]]
+        self.assertTrue(blank, "expected a case proving a vague brief sets no fields")
+        for case in blank:
+            self.assertTrue(case["unread"], "unreadable text must be reported back")

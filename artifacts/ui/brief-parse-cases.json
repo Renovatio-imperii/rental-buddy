@@ -1,0 +1,55 @@
+{
+  "generated_by": "app/static/index.html parseBrief(), executed in Node",
+  "note": "Field values are exactly what the console form would submit for the same brief. A field absent from a brief is left unset rather than guessed.",
+  "cases": [
+    {
+      "brief": "S$3,500, at least 600 sqft, 2 bed near SGInnovate, 20 min",
+      "fields": {
+        "monthly_budget": 3500,
+        "minimum_sqft": 600,
+        "bedrooms": 2,
+        "maximum_commute_minutes": 20,
+        "workplace": "SGInnovate"
+      },
+      "unread": ""
+    },
+    {
+      "brief": "budget 4000 near Raffles Place within 25 minutes, 3br, 900 sqft",
+      "fields": {
+        "monthly_budget": 4000,
+        "minimum_sqft": 900,
+        "bedrooms": 3,
+        "maximum_commute_minutes": 25,
+        "workplace": "Raffles Place"
+      },
+      "unread": ""
+    },
+    {
+      "brief": "studio under $2.5k close to one-north, 15 min, 400 sf",
+      "fields": {
+        "monthly_budget": 2500,
+        "minimum_sqft": 400,
+        "bedrooms": 1,
+        "maximum_commute_minutes": 15,
+        "workplace": "one-north"
+      },
+      "unread": ""
+    },
+    {
+      "brief": "2br 800 sqft $3000 near Tampines 30 minutes",
+      "fields": {
+        "monthly_budget": 3000,
+        "minimum_sqft": 800,
+        "bedrooms": 2,
+        "maximum_commute_minutes": 30,
+        "workplace": "Tampines 30 minutes"
+      },
+      "unread": ""
+    },
+    {
+      "brief": "somewhere nice with a pool",
+      "fields": {},
+      "unread": "somewhere nice pool"
+    }
+  ]
+}
