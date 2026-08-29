@@ -165,3 +165,71 @@ class SceneModeTests(unittest.TestCase):
 
     def test_3d_only_controls_are_disabled_in_the_flat_view(self) -> None:
         self.assertIn("Needs a 3D scene; none is available without a 3D building source", self.html)
+
+    def test_mic_affordance_is_labelled_inactive(self) -> None:
+        # A control that looks like working voice but is not is a forbidden output.
+        self.assertIn('id="mic-button"', self.html)
+        self.assertIn('aria-disabled="true"', self.html)
+        self.assertIn("Voice — not active yet", self.html)
+        self.assertIn("Voice input is not connected yet", self.html)
+
+    def test_brief_parser_maps_to_the_request_contract(self) -> None:
+        # Every field the brief can set must be a real request parameter.
+        for field in ("monthly_budget", "minimum_sqft", "bedrooms", "workplace",
+                      "maximum_commute_minutes"):
+            self.assertIn(f"{field}:", self.html.split("const BRIEF_LABELS")[1][:400])
+
+    def test_brief_reports_what_it_could_not_read(self) -> None:
+        # Unparsed text is shown back, never silently dropped or invented.
+        self.assertIn("const unread", self.html)
+        self.assertIn("not read", self.html)
+        self.assertIn("Not understood, so not applied to the search", self.html)
+
+    def test_classic_form_remains_the_accessible_fallback(self) -> None:
+        # The brief is additive; the typed form still drives the same request.
+        self.assertIn('<form class="console" id="search-form">', self.html)
+        for field in ("monthly_budget", "minimum_sqft", "bedrooms", "workplace",
+                      "maximum_commute_minutes"):
+            self.assertIn(f'name="{field}"', self.html)
+
+    def test_second_palette_variant_is_defined(self) -> None:
+        self.assertIn(':root[data-palette="amber"]', self.html)
+
+
+class BriefParserCases(unittest.TestCase):
+    """The brief must produce exactly the parameters the form would submit.
+
+    The parser is browser JavaScript, so these cases assert the rules it relies
+    on are present rather than re-implementing it in Python; the behavioural
+    check is `artifacts/ui/brief-parse-cases.json`, produced by running the real
+    function in a browser engine.
+    """
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = INDEX.read_text(encoding="utf-8")
+        cls.cases = json.loads(
+            (ROOT / "artifacts" / "ui" / "brief-parse-cases.json").read_text(encoding="utf-8")
+        )
+
+    def test_recorded_cases_cover_every_request_field(self) -> None:
+        seen: set[str] = set()
+        for case in self.cases["cases"]:
+            seen.update(case["fields"])
+        self.assertEqual(
+            seen,
+            {"monthly_budget", "minimum_sqft", "bedrooms", "workplace", "maximum_commute_minutes"},
+        )
+
+    def test_recorded_cases_agree_with_the_form_contract(self) -> None:
+        self.assertGreaterEqual(len(self.cases["cases"]), 3)
+        for case in self.cases["cases"]:
+            for key, value in case["fields"].items():
+                self.assertIn(f'name="{key}"', self.html)
+                self.assertIsNotNone(value)
+
+    def test_an_unparseable_brief_sets_nothing(self) -> None:
+        blank = [c for c in self.cases["cases"] if not c["fields"]]
+        self.assertTrue(blank, "expected a case proving a vague brief sets no fields")
+        for case in blank:
+            self.assertTrue(case["unread"], "unreadable text must be reported back")

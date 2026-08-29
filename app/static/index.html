@@ -27,6 +27,16 @@
       --panel-radius:14px;
       --rail:340px;
     }
+    /* Palette variant B — warmer amber console, same contrast contract.
+       Applied with data-palette="amber" on <html>; default (no attribute) is A. */
+    :root[data-palette="amber"] {
+      --accent:#ffb454;
+      --accent-dim:rgba(255,180,84,.15);
+      --accent-glow:rgba(255,180,84,.4);
+      --hud:rgba(255,196,120,.62);
+      --bg-dark:#0f0b07;
+      --glass-bg:rgba(16,11,7,.88);
+    }
     * { box-sizing:border-box; }
     html,body { height:100%; }
     body { margin:0; background:var(--bg-dark); color:var(--text-primary); font-family:var(--font-sans); overflow:hidden; }
@@ -181,6 +191,38 @@
     .reasons li { margin-bottom:4px; }
     .warnbox { margin-top:9px; padding:8px 10px; border-radius:8px; background:rgba(255,180,84,.09);
       border:1px solid rgba(255,180,84,.22); color:var(--warn); font-size:11.5px; line-height:1.5; }
+
+    /* ---------- conversational brief ---------- */
+    .brief { background:rgba(8,8,14,.94); border-top:1px solid var(--glass-border); padding:11px 14px 0; }
+    .brief-row { display:flex; gap:9px; align-items:center; }
+    #brief-input { flex:1 1 auto; min-width:0; background:rgba(255,255,255,.05);
+      border:1px solid var(--glass-border); border-radius:10px; padding:10px 13px;
+      font-family:var(--font-mono); font-size:12.5px; }
+    #brief-input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-dim); }
+
+    /* Placeholder only: this control is deliberately inert until a real speech
+       layer lands, and it says so rather than miming a working microphone. */
+    .mic { display:flex; align-items:center; gap:7px; flex:0 0 auto; cursor:not-allowed;
+      background:rgba(255,255,255,.03); border:1px dashed var(--glass-border); border-radius:10px;
+      padding:9px 12px; color:var(--text-dim); font-family:var(--font-mono); font-size:9px;
+      letter-spacing:1.1px; text-transform:uppercase; }
+    .mic:hover { border-color:rgba(255,180,84,.45); color:var(--warn); }
+    .mic-glyph { width:9px; height:14px; border-radius:5px 5px 4px 4px; border:1.5px solid currentColor;
+      position:relative; flex:0 0 auto; }
+    .mic-glyph::after { content:""; position:absolute; left:50%; bottom:-5px; width:7px; height:1.5px;
+      margin-left:-3.5px; background:currentColor; }
+
+    .chips-row { display:flex; flex-wrap:wrap; gap:6px; padding:9px 0 2px; min-height:14px; }
+    .brief-chip { display:inline-flex; align-items:center; gap:6px; border-radius:999px;
+      padding:4px 10px; font-family:var(--font-mono); font-size:9.5px; letter-spacing:.6px;
+      background:rgba(0,212,255,.1); border:1px solid rgba(0,212,255,.3); color:var(--accent); }
+    .brief-chip b { color:var(--text-primary); font-weight:650; }
+    .brief-chip button { background:none; border:0; color:inherit; cursor:pointer; padding:0 0 0 2px;
+      font-size:12px; line-height:1; opacity:.65; }
+    .brief-chip button:hover { opacity:1; }
+    .brief-chip.unparsed { background:rgba(255,180,84,.09); border-color:rgba(255,180,84,.3); color:var(--warn); }
+    .brief-note { font-family:var(--font-mono); font-size:9px; letter-spacing:.5px; color:var(--text-dim);
+      align-self:center; }
 
     /* ---------- console ---------- */
     .chip-click { cursor:pointer; font:inherit; text-align:left; transition:border-color .15s,color .15s; }
@@ -354,6 +396,20 @@
     </label>
   </div>
 
+  <div class="brief">
+    <div class="brief-row">
+      <button class="mic" type="button" id="mic-button" aria-disabled="true"
+              title="Voice input is not connected yet. Type or use the fields below.">
+        <span class="mic-glyph" aria-hidden="true"></span>
+        <span class="mic-label">Voice — not active yet</span>
+      </button>
+      <input id="brief-input" type="text" autocomplete="off"
+             placeholder="Describe what you need — e.g. S$3,500, at least 600 sqft, 2 bed near SGInnovate, 20 min">
+      <button class="btn" type="button" id="brief-read">Read brief</button>
+    </div>
+    <div class="chips-row" id="brief-chips" aria-live="polite"></div>
+  </div>
+
   <form class="console" id="search-form">
     <label>Budget / mo<input name="monthly_budget" type="number" min="500" step="50" value="3500" required></label>
     <label>Min sqft<input name="minimum_sqft" type="number" min="100" step="10" value="600" required></label>
@@ -369,6 +425,10 @@
 
 </div>
 
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link rel="preconnect" href="https://server.arcgisonline.com" crossorigin>
+<link rel="preconnect" href="https://tile.googleapis.com" crossorigin>
+<link rel="dns-prefetch" href="https://terrain.reearth.land">
 <script>window.CESIUM_BASE_URL = 'https://cdnjs.cloudflare.com/ajax/libs/cesium/1.132.0/';</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cesium/1.132.0/Cesium.js"></script>
 <script>
@@ -457,6 +517,15 @@ async function buildScene() {
       baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false,
       navigationHelpButton: false, animation: false, timeline: false, fullscreenButton: false,
       infoBox: false, selectionIndicator: false, scene3DOnly: true,
+      // The scene is static between interactions, so drawing 60 frames a second
+      // burns a GPU to redraw an identical image. Render on demand instead: the
+      // camera, a loading tile and every mutation below ask for a frame.
+      // Nothing here is time-dynamic, so clock ticks must not force one.
+      requestRenderMode: true,
+      maximumRenderTimeChange: Infinity,
+      // Multisampling costs fill rate over the whole canvas; the CRT scanline
+      // and vignette overlay hide the edge quality it would buy back.
+      msaaSamples: 1,
     });
   } catch (error) {
     sceneState('ENGINE FAILED', true);
@@ -466,6 +535,9 @@ async function buildScene() {
   }
 
   const scene = viewer.scene;
+  // A single cheap post pass in place of the multisampling turned off above.
+  if (scene.postProcessStages.fxaa) scene.postProcessStages.fxaa.enabled = true;
+  viewer.clock.shouldAnimate = false;
   scene.globe.baseColor = Cesium.Color.fromCssColorString('#05070c');
   scene.backgroundColor = Cesium.Color.fromCssColorString('#04060a');
   scene.skyAtmosphere.show = true;
@@ -482,16 +554,28 @@ async function buildScene() {
 
   scene.postRender.addEventListener(updateCameraHud);
   scene.canvas.addEventListener('pointerdown', () => setOrbit(false));
+  // Terrain and imagery stream in after the camera has stopped moving, so on
+  // demand there would be nothing left to ask for the frame that shows them.
+  scene.globe.tileLoadProgressEvent.addEventListener(redraw);
 
   document.querySelector('#hud-terrain').textContent = await attachTerrain();
+  redraw();
   await attachPhotorealistic();
 
   sceneReady = true;
   sceneState('LIVE');
+  redraw();
   if (pendingRender) { pendingRender = false; syncScene(true); }
 }
 
 const camera = () => viewer.camera;
+
+/* Ask for one frame. Under requestRenderMode nothing is drawn until something
+   asks, so every mutation below ends with this rather than relying on the
+   engine to notice. */
+function redraw() {
+  if (viewer && !viewer.isDestroyed()) viewer.scene.requestRender();
+}
 
 /* Keyless global elevation (Re:Earth quantized-mesh, CC BY 4.0). Without it the
    globe is a flat ellipsoid; with it the ground has real relief. Failure is
@@ -522,8 +606,12 @@ let buildingKey = null;
 let buildingBusy = false;
 
 function clearBuildings() {
+  if (!buildingEntities.length) return;
+  viewer.entities.suspendEvents();
   for (const entity of buildingEntities) viewer.entities.remove(entity);
+  viewer.entities.resumeEvents();
   buildingEntities = [];
+  redraw();
 }
 
 // Taller massing reads brighter, the way a sensor render separates height.
@@ -583,6 +671,7 @@ async function loadBuildings(lon, lat) {
 
   clearBuildings();
   buildingKey = key;
+  viewer.entities.suspendEvents();
   let extruded = 0, flat = 0;
 
   for (const element of elements) {
@@ -615,6 +704,8 @@ async function loadBuildings(lon, lat) {
     }));
   }
 
+  viewer.entities.resumeEvents();
+  redraw();
   hud.textContent = elements.length
     ? `${extruded} MASSED · ${flat} FOOTPRINT ONLY (NO HEIGHT)`
     : 'NONE IN RADIUS';
@@ -643,10 +734,24 @@ async function attachPhotorealistic() {
     try {
       Cesium.GoogleMaps.defaultApiKey = config.google_maps_api_key;
       const tileset = await Cesium.createGooglePhotorealistic3DTileset();
+      // Photogrammetry is the heaviest thing in the scene, and the default
+      // error budget fetches far more detail than a HUD-framed view resolves.
+      // A looser budget, plus a distance-based relaxation for the oblique
+      // horizon that fills most of a tilted frame, cuts tile requests and draw
+      // calls sharply while the property under the camera stays sharp.
+      tileset.maximumScreenSpaceError = 24;
+      tileset.dynamicScreenSpaceError = true;
+      tileset.dynamicScreenSpaceErrorDensity = 0.00278;
+      tileset.dynamicScreenSpaceErrorFactor = 4.0;
+      tileset.preloadWhenHidden = false;
+      tileset.loadProgress.addEventListener(redraw);
       viewer.scene.primitives.add(tileset);
       // Real photogrammetry carries its own terrain and imagery at every level,
       // and the draped raster would z-fight through it at street level.
       viewer.scene.globe.show = false;
+      // No globe left to wrap, so the atmosphere is a full-screen pass drawn
+      // over nothing.
+      viewer.scene.skyAtmosphere.show = false;
       googleTileset = tileset;
       sceneIs3D = true;
       // Photogrammetry already contains the real buildings; anything this page
@@ -664,6 +769,8 @@ async function attachPhotorealistic() {
     try {
       Cesium.Ion.defaultAccessToken = config.cesium_ion_token;
       const buildings = await Cesium.createOsmBuildingsAsync();
+      buildings.maximumScreenSpaceError = 24;
+      buildings.loadProgress.addEventListener(redraw);
       viewer.scene.primitives.add(buildings);
       ionBuildings = buildings;
       sceneIs3D = true;
@@ -696,6 +803,7 @@ function useFlatView() {
   if (hud) hud.textContent = '2D MAP · NO 3D SOURCE';
   const scene = document.querySelector('#hud-scene');
   if (scene) scene.textContent = '2D MAP';
+  redraw();
   for (const id of ['#ctl-tilt', '#ctl-orbit']) {
     const control = document.querySelector(id);
     if (control) {
@@ -709,7 +817,10 @@ function useFlatView() {
 function clearEntities() {
   buildingKey = null;
   clearBuildings();
+  if (!contactEntities.length) return;
+  viewer.entities.suspendEvents();
   for (const entity of contactEntities) viewer.entities.remove(entity);
+  viewer.entities.resumeEvents();
   contactEntities = [];
 }
 
@@ -724,6 +835,9 @@ function toneFor(candidate) {
 function syncScene(refit) {
   if (!viewer || !sceneReady) { pendingRender = true; return; }
   clearEntities();
+  // Every layer toggle and amenity focus rebuilds the whole set. Suspended,
+  // the visualizers run once at the end instead of once per entity added.
+  viewer.entities.suspendEvents();
 
   for (const p of fixes()) {
     const tracked = state.tracked === p.i;
@@ -839,6 +953,8 @@ function syncScene(refit) {
   }
 
   drawTransit();
+  viewer.entities.resumeEvents();
+  redraw();
   if (refit) fitContacts();
 }
 
@@ -1051,27 +1167,44 @@ function flyToContact(index) {
   });
 }
 
+/* Nodes are looked up once, and each is written only when its rounded value
+   actually changes — a camera flight otherwise dirties style and layout on
+   every frame to restate the same digits. */
+const camHud = {};
+const camLast = {};
+function hudSet(key, selector, value) {
+  if (camLast[key] === value) return;
+  camLast[key] = value;
+  const el = camHud[key] || (camHud[key] = document.querySelector(selector));
+  if (el) el.textContent = value;
+}
 function updateCameraHud() {
   if (!viewer) return;
   const carto = camera().positionCartographic;
   if (!carto) return;
-  document.querySelector('#hud-cam').textContent =
-    `${Cesium.Math.toDegrees(carto.latitude).toFixed(4)} ${Cesium.Math.toDegrees(carto.longitude).toFixed(4)}`;
+  hudSet('cam', '#hud-cam',
+    `${Cesium.Math.toDegrees(carto.latitude).toFixed(4)} ${Cesium.Math.toDegrees(carto.longitude).toFixed(4)}`);
   const altitude = carto.height;
-  document.querySelector('#hud-alt').textContent =
-    altitude > 1000 ? `${(altitude / 1000).toFixed(1)} KM` : `${Math.round(altitude)} M`;
-  document.querySelector('#hud-hdg').textContent = `${Math.round((Cesium.Math.toDegrees(camera().heading) + 360) % 360)}°`;
-  document.querySelector('#hud-pitch').textContent = `${Math.round(Cesium.Math.toDegrees(camera().pitch))}°`;
+  hudSet('alt', '#hud-alt',
+    altitude > 1000 ? `${(altitude / 1000).toFixed(1)} KM` : `${Math.round(altitude)} M`);
+  hudSet('hdg', '#hud-hdg', `${Math.round((Cesium.Math.toDegrees(camera().heading) + 360) % 360)}°`);
+  hudSet('pitch', '#hud-pitch', `${Math.round(Cesium.Math.toDegrees(camera().pitch))}°`);
 }
 
+const ORBIT_RADIANS_PER_SECOND = 0.096;
+let orbitLastFrame = 0;
 function setOrbit(on) {
   orbiting = on;
   document.querySelector('#ctl-orbit').classList.toggle('on', on);
-  if (on) requestAnimationFrame(orbitStep);
+  if (on) { orbitLastFrame = 0; requestAnimationFrame(orbitStep); }
 }
-function orbitStep() {
+// Turned by elapsed time, not by frame, so the orbit runs at one speed whether
+// the display refreshes at 60 Hz or 120 Hz.
+function orbitStep(now) {
   if (!orbiting || !viewer) return;
-  camera().rotateRight(0.0016);
+  const elapsed = orbitLastFrame ? Math.min((now - orbitLastFrame) / 1000, 0.1) : 0;
+  orbitLastFrame = now;
+  if (elapsed) camera().rotateRight(ORBIT_RADIANS_PER_SECOND * elapsed);
   requestAnimationFrame(orbitStep);
 }
 
@@ -1676,6 +1809,163 @@ artifactInput.addEventListener('change', async () => {
 
 form.addEventListener('submit', search);
 
+/* ---------- conversational brief ----------
+   Parses a typed brief into the same request fields the form submits. Every
+   rule below matches text the user actually wrote: a field the brief does not
+   mention is left alone rather than guessed, and anything the parser could not
+   place is shown back as an unread chip instead of being silently dropped. */
+function parseBrief(text) {
+  const source = String(text || '');
+  const lower = source.toLowerCase();
+  const fields = {};
+  const consumed = [];
+
+  const take = (regex, handler) => {
+    const match = lower.match(regex);
+    if (!match) return;
+    const value = handler(match);
+    if (value !== undefined && value !== null) consumed.push([match.index, match.index + match[0].length]);
+  };
+
+  // Budget: "s$3,500", "3500/mo", "budget 3500", "under 4k".
+  take(/(?:s\$|sgd|\$)\s?([\d,]+(?:\.\d+)?)\s?k?\b|\b(?:budget|under|up to|max(?:imum)?)\s+(?:s\$|sgd|\$)?\s?([\d,]+(?:\.\d+)?)\s?k?\b/,
+    m => {
+      const raw = m[1] || m[2];
+      if (!raw) return null;
+      let amount = parseFloat(raw.replace(/,/g, ''));
+      if (/k\b/.test(m[0]) && amount < 100) amount *= 1000;
+      if (!Number.isFinite(amount) || amount < 200) return null;
+      fields.monthly_budget = Math.round(amount);
+      return true;
+    });
+
+  // Size: "600 sqft", "at least 600 square feet", "600sf".
+  take(/\b([\d,]+)\s*(?:sq\s?ft|sqft|sf|square feet)\b/,
+    m => {
+      const size = parseFloat(m[1].replace(/,/g, ''));
+      if (!Number.isFinite(size) || size < 50) return null;
+      fields.minimum_sqft = Math.round(size);
+      return true;
+    });
+
+  // Bedrooms: "2 bed", "2br", "3 bedroom", "studio".
+  take(/\b(\d)\s?(?:br|bed(?:room)?s?)\b|\b(studio)\b/,
+    m => {
+      if (m[2]) { fields.bedrooms = 1; return true; }
+      const beds = parseInt(m[1], 10);
+      if (!Number.isFinite(beds) || beds < 1 || beds > 4) return null;
+      fields.bedrooms = beds;
+      return true;
+    });
+
+  // Commute: "20 min", "within 25 minutes", "20min commute".
+  take(/\b(?:within\s+)?(\d{1,3})\s?(?:min(?:ute)?s?)\b/,
+    m => {
+      const minutes = parseInt(m[1], 10);
+      if (!Number.isFinite(minutes) || minutes < 5 || minutes > 180) return null;
+      fields.maximum_commute_minutes = minutes;
+      return true;
+    });
+
+  // Workplace: the text after "near"/"close to"/"to work at", trimmed at a comma.
+  const place = source.match(/\b(?:near|close to|next to|beside|around|work(?:ing)?\s+(?:at|near)|commute to)\s+([^,.;]+)/i);
+  if (place) {
+    const name = place[1].trim().replace(/\s+(?:within|in|under)\s+\d.*$/i, '').trim();
+    // Reject a match that is only a number/unit, which means "near" referred to
+    // a distance rather than a place.
+    if (name && !/^\d/.test(name) && name.length <= 60) {
+      fields.workplace = name;
+      consumed.push([place.index, place.index + place[0].length]);
+    }
+  }
+
+  // Whatever no rule claimed, reported back rather than discarded.
+  consumed.sort((a, b) => a[0] - b[0]);
+  let cursor = 0;
+  const leftovers = [];
+  for (const [start, end] of consumed) {
+    if (start > cursor) leftovers.push(source.slice(cursor, start));
+    cursor = Math.max(cursor, end);
+  }
+  leftovers.push(source.slice(cursor));
+  const unread = leftovers.join(' ')
+    .replace(/\b(?:at least|at most|about|around|roughly|approx(?:imately)?|please|i want|looking for|need|a|an|the|with|and|or|of|in|for)\b/gi, ' ')
+    .replace(/[,;.]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  return { fields, unread };
+}
+
+const BRIEF_LABELS = {
+  monthly_budget: 'Budget',
+  minimum_sqft: 'Min size',
+  bedrooms: 'Bedrooms',
+  workplace: 'Workplace',
+  maximum_commute_minutes: 'Max commute',
+};
+const BRIEF_UNITS = {
+  monthly_budget: v => money(v),
+  minimum_sqft: v => `${v} sqft`,
+  bedrooms: v => `${v} br`,
+  workplace: v => String(v),
+  maximum_commute_minutes: v => `${v} min`,
+};
+
+const briefInput = document.querySelector('#brief-input');
+const briefChips = document.querySelector('#brief-chips');
+let briefFields = {};
+
+function applyBriefToForm(fields) {
+  for (const [key, value] of Object.entries(fields)) {
+    const element = form.elements[key];
+    if (element) element.value = value;
+  }
+}
+
+function renderBriefChips(unread) {
+  const entries = Object.entries(briefFields);
+  if (!entries.length && !unread) { briefChips.innerHTML = ''; return; }
+
+  const chips = entries.map(([key, value]) =>
+    `<span class="brief-chip">${escapeHtml(BRIEF_LABELS[key] || key)}
+       <b>${escapeHtml(BRIEF_UNITS[key] ? BRIEF_UNITS[key](value) : String(value))}</b>
+       <button type="button" data-drop="${escapeHtml(key)}" title="Remove this field" aria-label="Remove ${escapeHtml(BRIEF_LABELS[key] || key)}">×</button>
+     </span>`);
+
+  if (unread) {
+    chips.push(`<span class="brief-chip unparsed" title="Not understood, so not applied to the search">
+      not read <b>${escapeHtml(unread)}</b></span>`);
+  }
+  chips.push('<span class="brief-note">check these, then Acquire</span>');
+  briefChips.innerHTML = chips.join('');
+
+  briefChips.querySelectorAll('button[data-drop]').forEach(button =>
+    button.addEventListener('click', () => {
+      delete briefFields[button.dataset.drop];
+      renderBriefChips(unread);
+    }));
+}
+
+function readBrief() {
+  const { fields, unread } = parseBrief(briefInput.value);
+  briefFields = fields;
+  applyBriefToForm(fields);
+  renderBriefChips(unread);
+  const count = Object.keys(fields).length;
+  statusLine.textContent = count
+    ? `Read ${count} field${count > 1 ? 's' : ''} from your brief. Check the chips, correct anything, then Acquire.`
+    : 'Nothing recognised in that brief. Use the fields below, or try “S$3,500, 600 sqft, 2 bed near SGInnovate, 20 min”.';
+}
+
+document.querySelector('#brief-read').addEventListener('click', readBrief);
+briefInput.addEventListener('keydown', event => {
+  if (event.key === 'Enter') { event.preventDefault(); readBrief(); }
+});
+document.querySelector('#mic-button').addEventListener('click', () => {
+  statusLine.textContent = 'Voice input is not connected yet. Type the brief above, or use the fields below.';
+});
+
 /* ---------- flight controls ---------- */
 document.querySelector('#ctl-fit').addEventListener('click', () => fitContacts());
 document.querySelector('#ctl-tilt').addEventListener('click', () => {
@@ -1689,7 +1979,7 @@ document.querySelector('#ctl-north').addEventListener('click', () => {
 document.querySelector('#ctl-top').addEventListener('click', () => fitContacts(-90));
 document.querySelector('#ctl-orbit').addEventListener('click', () => setOrbit(!orbiting));
 
-window.addEventListener('resize', () => { if (viewer) viewer.resize(); });
+window.addEventListener('resize', () => { if (viewer) { viewer.resize(); redraw(); } });
 
 /* ---------- telemetry ---------- */
 function clock() {
@@ -1739,7 +2029,22 @@ buildScene().then(() => {
   for (const element of form.elements) {
     if (element.name && initial.has(element.name)) element.value = initial.get(element.name);
   }
-  // QA-only freeze hook so reviewers can capture each UI state; never set by the app itself.
+  // Palette variant switch, for comparing the two console looks side by side.
+// Persisted per browser so a reviewer's choice survives a reload.
+const palette = initial.get('palette') || (() => {
+  try { return localStorage.getItem('rb-palette') || ''; } catch { return ''; }
+})();
+if (palette === 'amber') document.documentElement.dataset.palette = 'amber';
+if (initial.has('palette')) {
+  try { localStorage.setItem('rb-palette', palette); } catch { /* private window */ }
+}
+
+// QA-only: pre-fill and parse a brief so reviewers can capture the chip state.
+// Only ever reads the URL a reviewer typed; the app never sets this itself.
+const qaBrief = initial.get('brief');
+if (qaBrief) { briefInput.value = qaBrief; readBrief(); }
+
+// QA-only freeze hook so reviewers can capture each UI state; never set by the app itself.
   const frozen = initial.get('qa_state');
   if (frozen === 'loading') { statusLine.textContent = 'Searching historical signed-rent evidence…'; renderLoading(); }
   else if (frozen === 'empty') { renderEmpty(); }
