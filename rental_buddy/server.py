@@ -6,18 +6,23 @@ import argparse
 import json
 import mimetypes
 import os
+import re
 import sqlite3
+import uuid
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from .adapters import geocoding as geocoding_adapter
 from .adapters import local_locations, onemap as onemap_adapter
 from .adapters.routing import RouteRequest
-from .board import BoardError, claim_task, integrate_task, load_board, review_task, update_task
+from .board import (BoardError, claim_task, integrate_task, load_board, release_task,
+                    review_task, update_task)
 from .config import DEFAULT_STATIC_DIR, PROJECT_ROOT, load_env_file
 from .engine import RentalSearch, database_stats, recommend
+from .voice import interpret as interpret_voice
 from .lifestyle import (
     FILTERS_BY_KEY,
     UNKNOWN_POLICIES,
@@ -25,8 +30,10 @@ from .lifestyle import (
     describe_filters,
     parse_preferences,
 )
+from .adapters import nosana_voice
 from .places_store import amenities_for_project
 from .restaurant_store import discover_for_project
+from .school_store import schools_for_project
 
 
 class RentalBuddyHandler(BaseHTTPRequestHandler):
@@ -53,6 +60,17 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _raw_body(self, limit: int) -> bytes:
+        """Read a binary request body, refusing anything over the limit.
+
+        The recording is held only for the length of this request: it is never
+        written to disk and never logged.
+        """
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0 or length > limit:
+            return b""
+        return self.rfile.read(length)
 
     def _body(self) -> dict:
         length = int(self.headers.get("Content-Length", "0"))
@@ -83,7 +101,19 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                     "photorealistic_3d": bool(key),
                     "cesium_ion_token": ion,
                     "ion_buildings": bool(ion),
+                    # Voice is offered only when a Nosana speech endpoint is
+                    # configured. No endpoint means the mic stays visibly off
+                    # rather than looking functional and failing on click.
+                    "voice_configured": nosana_voice.is_configured(),
+                    # The browser calls the Nosana language endpoint itself: the
+                    # sandbox has no route to it, and the node needs no credential.
+                    "nosana": nosana_voice.browser_config(),
                 })
+                return
+            if parsed.path == "/api/voice/health":
+                # The console asks this before offering the microphone, so a
+                # service we have not actually reached must never read as ready.
+                self._send_json(nosana_voice.health())
                 return
             if parsed.path == "/api/board":
                 self._send_json(load_board())
@@ -100,7 +130,22 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                     maximum_commute_minutes=commute,
                     limit=int(query.get("limit", [4])[0]),
                 )
-                result = recommend(search)
+                # District is not a ranking input, so it is applied as a filter on
+                # the ranked result rather than changing how candidates are scored.
+                # A wider pull is requested first so filtering cannot silently
+                # return fewer than the caller asked for.
+                districts = _districts(query.get("district", [None])[0])
+                if districts:
+                    result = recommend(replace(search, limit=min(20, max(search.limit * 5, 20))))
+                    kept = [c for c in result["candidates"] if _district_of(c) in districts]
+                    result["candidates"] = kept[: search.limit]
+                    result["summary"]["district_filter"] = {
+                        "requested": sorted(districts),
+                        "matched": len(kept),
+                        "source": "district recorded on the packaged rent estimate",
+                    }
+                else:
+                    result = recommend(search)
                 preferences = parse_preferences({
                     key: query.get(key, [None])[0] for key in FILTERS_BY_KEY
                 })
@@ -209,6 +254,17 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                     "commutes": commutes,
                 })
                 return
+            if parsed.path == "/api/schools":
+                query = parse_qs(parsed.query)
+                project = str(query.get("project", [""])[0]).strip()
+                if not project:
+                    raise ValueError("project is required")
+                self._send_json(schools_for_project(
+                    project,
+                    radius_m=int(query.get("radius_m", [3000])[0]),
+                    limit=int(query.get("limit", [30])[0]),
+                ))
+                return
             self.send_error(HTTPStatus.NOT_FOUND)
         except (ValueError, BoardError, FileNotFoundError) as exc:
             self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
@@ -217,6 +273,12 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         parsed = urlparse(self.path)
+        if parsed.path == "/api/voice/transcribe":
+            self._voice_transcribe()
+            return
+        if parsed.path == "/api/voice/interpret":
+            self._voice_interpret()
+            return
         try:
             body = self._body()
             if parsed.path == "/api/board/claim":
@@ -228,6 +290,11 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                 result = update_task(
                     body["task_id"], body["participant_id"], body["claim_id"],
                     int(body["expected_revision"]), body["status"], body.get("summary", ""),
+                )
+            elif parsed.path == "/api/board/release":
+                result = release_task(
+                    body["task_id"], body["released_by_participant_id"],
+                    int(body["expected_revision"]), body.get("reason", ""),
                 )
             elif parsed.path == "/api/board/review":
                 result = review_task(
@@ -247,6 +314,61 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
             self._send_json({"error": str(exc)}, HTTPStatus.CONFLICT)
         except Exception as exc:
             self._send_json({"error": str(exc), "type": type(exc).__name__}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def _voice_transcribe(self) -> None:
+        """Carry one recording to the Nosana speech service and return a proposal.
+
+        The response contains a transcript and the interpreted command, never
+        the audio. A failure anywhere in the chain comes back as an unresolved
+        transcription so the console can explain it and fall back to typing.
+        """
+        request_id = uuid.uuid4().hex
+        content_type = self.headers.get("Content-Type", "application/octet-stream")
+        duration = self.headers.get("X-Audio-Duration-Seconds")
+        try:
+            audio_duration = float(duration) if duration else None
+        except ValueError:
+            audio_duration = None
+
+        audio = self._raw_body(nosana_voice.MAX_AUDIO_BYTES)
+        if not audio:
+            self._send_json({
+                "transcription": {
+                    "status": "unresolved", "provider": "nosana",
+                    "reason": "audio_too_large" if self.headers.get("Content-Length") else "empty_body",
+                    "request_id": request_id,
+                },
+                "command": None,
+            }, HTTPStatus.REQUEST_ENTITY_TOO_LARGE)
+            return
+
+        transcription = nosana_voice.transcribe(
+            audio, content_type, request_id=request_id, audio_duration_seconds=audio_duration
+        )
+        del audio  # Drop the recording as soon as the request is answered.
+
+        if transcription["status"] != "verified":
+            self._send_json({"transcription": transcription, "command": None},
+                            HTTPStatus.SERVICE_UNAVAILABLE)
+            return
+
+        command = interpret_voice(
+            transcription["payload"], request_id=request_id, transcription=transcription
+        )
+        self._send_json({"transcription": transcription, "command": command})
+
+    def _voice_interpret(self) -> None:
+        """Parse a transcript the renter typed or corrected, with no audio involved."""
+        try:
+            body = self._body()
+        except (json.JSONDecodeError, ValueError):
+            self._send_json({"error": "invalid_json"}, HTTPStatus.BAD_REQUEST)
+            return
+        transcript = str(body.get("transcript", ""))[:1000]
+        self._send_json({
+            "transcription": {"status": "verified", "provider": "typed", "source": "console"},
+            "command": interpret_voice(transcript, request_id=body.get("request_id")),
+        })
 
     def log_message(self, format: str, *args: object) -> None:
         print(f"[{self.log_date_time_string()}] {format % args}")
@@ -281,6 +403,21 @@ def _attach_offline_amenities(result: dict) -> None:
             candidate["location"] = looked_up["location"]
 
 
+def _districts(value: object) -> set[str]:
+    """Parse a district filter: "15", "D15", "15,16", "district 15"."""
+    found: set[str] = set()
+    for token in re.findall(r"\d{1,2}", str(value or "")):
+        number = int(token)
+        if 1 <= number <= 28:
+            found.add(f"{number:02d}")
+    return found
+
+
+def _district_of(candidate: dict) -> str:
+    raw = str(candidate.get("district") or "").strip()
+    return f"{int(raw):02d}" if raw.isdigit() else raw
+
+
 def _optional_int(value: object) -> int | None:
     if value in {None, "", "any", "null"}:
         return None
@@ -298,7 +435,7 @@ def main() -> None:
         print(f"Loaded from .env: {', '.join(loaded)}")
     server = ThreadingHTTPServer((args.host, args.port), RentalBuddyHandler)
     print(f"Rental Buddy listening on http://{args.host}:{args.port}")
-    print("Health: /api/health | Recommendations: /api/recommendations | Restaurants: /api/restaurants | Board: /api/board")
+    print("Health: /api/health | Recommendations: /api/recommendations | Schools: /api/schools | Restaurants: /api/restaurants | Board: /api/board")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

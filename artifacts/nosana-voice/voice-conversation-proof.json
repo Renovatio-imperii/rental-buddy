@@ -1,0 +1,80 @@
+{
+  "sponsor": "Nosana",
+  "captured_at": "2026-08-29T07:09:15Z",
+  "deployment": {
+    "service": "Ollama, OpenAI-compatible",
+    "model": "gemma4:e2b",
+    "parameter_size": "5.1B"
+  },
+  "what_this_shows": "A spoken brief that is short of the four required fields is completed by the agent asking for each missing one, and only then does a search run. The final turn shows an amenity command acting on the selected property.",
+  "required_fields": [
+    "monthly_budget",
+    "minimum_sqft",
+    "bedrooms",
+    "maximum_commute_minutes"
+  ],
+  "truth_handling": "The model only restates values the user spoke. Every value is range-checked before use, unrecognised keys are dropped, and the collected fields stay on screen as editable chips. No rent, commute or availability figure comes from the model.",
+  "conversation": [
+    {
+      "user_said": "I need a two bedroom around three thousand five hundred a month",
+      "elapsed_ms": 2361,
+      "model_returned": {
+        "monthly_budget": 3500,
+        "bedrooms": 2
+      },
+      "slots_after_turn": {
+        "monthly_budget": 3500,
+        "bedrooms": 2
+      },
+      "still_missing": [
+        "minimum_sqft",
+        "maximum_commute_minutes"
+      ],
+      "agent_said": "What is the minimum size in square feet?",
+      "agent_action": "ask for minimum_sqft"
+    },
+    {
+      "user_said": "at least 700 square feet",
+      "elapsed_ms": 2189,
+      "model_returned": {
+        "minimum_sqft": 700
+      },
+      "slots_after_turn": {
+        "monthly_budget": 3500,
+        "bedrooms": 2,
+        "minimum_sqft": 700
+      },
+      "still_missing": [
+        "maximum_commute_minutes"
+      ],
+      "agent_said": "What is the longest commute you will accept, in minutes?",
+      "agent_action": "ask for maximum_commute_minutes"
+    },
+    {
+      "user_said": "half an hour",
+      "elapsed_ms": 2813,
+      "model_returned": {
+        "maximum_commute_minutes": 30
+      },
+      "slots_after_turn": {
+        "monthly_budget": 3500,
+        "bedrooms": 2,
+        "minimum_sqft": 700,
+        "maximum_commute_minutes": 30
+      },
+      "still_missing": [],
+      "agent_said": "Got everything. Searching now.",
+      "agent_action": "run the search"
+    },
+    {
+      "user_said": "show me schools around this property",
+      "elapsed_ms": 1213,
+      "model_returned": {
+        "intent": "show_amenity",
+        "amenity": "schools"
+      },
+      "agent_action": "show schools layer for the selected property",
+      "agent_said": "Showing schools around the selected property. These are sourced positions, not routes."
+    }
+  ]
+}

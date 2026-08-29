@@ -95,7 +95,7 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("restaurants.items || restaurants.places || []", self.html)
         self.assertIn("Cesium.Cartesian3.fromDegrees(item.longitude, item.latitude, 0)", self.html)
         self.assertIn("Number.isFinite(it.latitude) && Number.isFinite(it.longitude)", self.html)
-        self.assertIn("layer.key !== 'food' || index < 5", self.html)
+        self.assertIn("!['food','schools'].includes(layer.key) || index < 5", self.html)
 
     def test_restaurant_dossier_preserves_truth_and_provenance(self) -> None:
         lowered = self.html.lower()
@@ -176,6 +176,25 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("A real public-transport route", self.html)
         self.assertIn("No travel time is estimated from distance alone", self.html)
 
+    def test_schools_load_into_the_cesium_school_layer(self) -> None:
+        self.assertIn("function ensureSchools", self.html)
+        self.assertIn("function hydrateSchools", self.html)
+        self.assertIn("/api/schools?", self.html)
+        self.assertIn("schoolLoads", self.html)
+        self.assertIn("schools.items || []", self.html)
+        self.assertIn("schools: true", self.html)
+        self.assertIn("!['food','schools'].includes(layer.key) || index < 5", self.html)
+
+    def test_school_dossier_preserves_truth_and_provenance(self) -> None:
+        lowered = self.html.lower()
+        self.assertIn("function schoolslayer", lowered)
+        self.assertIn("not a quality, admission, or catchment ranking", lowered)
+        self.assertIn("straight-line distance, not walking or travel time", lowered)
+        self.assertIn("operational status not checked", lowered)
+        self.assertIn("no locations were invented", lowered)
+        self.assertIn("!sourceAddress.includes(postcode)", self.html)
+        self.assertNotIn("best schools", lowered)
+
     def test_mobile_breakpoints_present(self) -> None:
         self.assertIn("@media (max-width:900px)", self.html)
         self.assertIn("@media (max-width:560px)", self.html)
@@ -232,15 +251,101 @@ class SceneModeTests(unittest.TestCase):
         # The extrusion path must bail out when the scene is not 3D.
         self.assertIn("if (!sceneIs3D) {", self.html)
 
-    def test_3d_only_controls_are_disabled_in_the_flat_view(self) -> None:
-        self.assertIn("Needs a 3D scene; none is available without a 3D building source", self.html)
+    def test_session_opens_tilted_onto_marina_bay_sands(self) -> None:
+        # The first frame is a 3D look at a landmark, not a top-down square of
+        # island.
+        self.assertIn("const MARINA_BAY_SANDS = { lon: 103.8607, lat: 1.2834 };", self.html)
+        self.assertIn("function frameOpeningView", self.html)
+        self.assertIn("frameOpeningView({ flat: false });", self.html)
+        # A scene with no 3D source has nothing to tilt onto, so it looks down.
+        self.assertIn("OPENING_FLAT_ALTITUDE", self.html)
+        # The old top-down opening over the island centre is gone, and with it
+        # the second, different default view the empty fit used to fly to.
+        self.assertNotIn("const SINGAPORE = {", self.html)
+        self.assertNotIn("SINGAPORE.lon", self.html)
 
-    def test_mic_affordance_is_labelled_inactive(self) -> None:
-        # A control that looks like working voice but is not is a forbidden output.
+    def test_no_shortlist_is_screened_until_the_operator_asks(self) -> None:
+        # The page used to run a search on load, putting four buildings and a
+        # camera flight in front of a question nobody had asked.
+        self.assertNotIn("else search();\n});", self.html)
+        # An untouched session says so, in both rails and over the scene.
+        self.assertIn("state.searched", self.html)
+        self.assertIn("rail-idle", self.html)
+        self.assertIn("Marina Bay · standing by", self.html)
+        # A link that carries search fields is still a search someone asked for.
+        self.assertIn("else if (shared) search();", self.html)
+        # Picking a shortlist row is what flies the camera in.
+        self.assertIn("function flyToContact", self.html)
+
+    def test_camera_navigation_has_no_button_bar(self) -> None:
+        # Mouse drag, scroll and right-drag already navigate the scene, and the
+        # voice layer will cover the rest, so the flight controls were removed.
+        for control in ("ctl-fit", "ctl-tilt", "ctl-orbit", "ctl-north", "ctl-top"):
+            self.assertNotIn(control, self.html, f"{control} button should be gone")
+        self.assertNotIn("setOrbit", self.html)
+        # The programmatic camera moves the app itself relies on must remain.
+        self.assertIn("function fitContacts", self.html)
+        self.assertIn("function flyToContact", self.html)
+
+    def test_voice_is_the_primary_input_and_really_listens(self) -> None:
+        # The brief is spoken now, so the mic must be wired to a real engine
+        # rather than labelled as a placeholder.
         self.assertIn('id="mic-button"', self.html)
-        self.assertIn('aria-disabled="true"', self.html)
-        self.assertIn("Voice — not active yet", self.html)
-        self.assertIn("Voice input is not connected yet", self.html)
+        self.assertIn("window.SpeechRecognition || window.webkitSpeechRecognition", self.html)
+        self.assertIn("recognition.start()", self.html)
+        self.assertIn("recognition.onresult", self.html)
+        # The typed brief box it replaced is gone.
+        self.assertNotIn('id="brief-input"', self.html)
+        self.assertNotIn('id="brief-read"', self.html)
+
+    def test_mic_is_not_drawn_as_working_where_speech_is_missing(self) -> None:
+        # A control that looks like working voice but cannot listen is a
+        # forbidden output, so the unsupported branch must disable and say so.
+        self.assertIn("if (!SpeechRecognitionApi) {", self.html)
+        self.assertIn("Voice unavailable here", self.html)
+        self.assertIn("This browser has no speech recognition", self.html)
+        self.assertIn("aria-disabled", self.html)
+
+    def test_speech_failures_are_named_not_swallowed(self) -> None:
+        # Every failure the API can report is explained in its own terms, and a
+        # refused microphone is never reported as an empty search.
+        self.assertIn("const SPEECH_ERRORS", self.html)
+        for error in ("not-allowed", "audio-capture", "network", "no-speech"):
+            self.assertIn(f"'{error}'", self.html)
+        self.assertIn("recognition.onerror", self.html)
+        self.assertIn("Nothing was heard, so no field was changed.", self.html)
+
+    def test_transcript_is_shown_verbatim_beside_the_chips(self) -> None:
+        # A misheard word must be visible, not silently searched for.
+        self.assertIn('id="brief-heard"', self.html)
+        self.assertIn("Heard by your browser", self.html)
+        self.assertIn('aria-live="polite"', self.html)
+
+    def test_the_bottom_bar_is_one_row(self) -> None:
+        # The scene keeps the height: the preference row and the standing brief
+        # panel are gone, and what replaced them starts closed.
+        self.assertNotIn('<div class="prefs"', self.html)
+        self.assertIn('<div class="brief" id="brief" hidden>', self.html)
+        self.assertIn('<div class="pref-pop" id="pref-pop" hidden>', self.html)
+        # A class-level display would otherwise defeat the hidden attribute.
+        self.assertIn(".pref-pop[hidden] { display:none; }", self.html)
+        # The microphone and the district field live in the search bar itself.
+        form = self.html.split('<form class="console" id="search-form">')[1].split("</form>")[0]
+        self.assertIn('id="mic-button"', form)
+        self.assertIn('name="district"', form)
+        self.assertIn('id="pref-toggle"', form)
+
+    def test_a_narrowing_preference_is_never_out_of_sight(self) -> None:
+        # Preferences moved behind a control, so its label must carry the count.
+        self.assertIn('id="pref-count"', self.html)
+        self.assertIn("prefCount.textContent = prefState.size", self.html)
+
+    def test_district_is_searchable_and_bounded(self) -> None:
+        # District reaches the endpoint as a form field, and the spoken form is
+        # parsed into the comma list that endpoint accepts.
+        self.assertIn('name="district"', self.html)
+        self.assertIn("fields.district = kept.join(',')", self.html)
+        self.assertIn("n >= 1 && n <= 28", self.html)
 
     def test_brief_parser_maps_to_the_request_contract(self) -> None:
         # Every field the brief can set must be a real request parameter.
@@ -287,7 +392,8 @@ class BriefParserCases(unittest.TestCase):
             seen.update(case["fields"])
         self.assertEqual(
             seen,
-            {"monthly_budget", "minimum_sqft", "bedrooms", "workplace", "maximum_commute_minutes"},
+            {"monthly_budget", "minimum_sqft", "bedrooms", "workplace",
+             "maximum_commute_minutes", "district"},
         )
 
     def test_recorded_cases_agree_with_the_form_contract(self) -> None:
@@ -296,6 +402,63 @@ class BriefParserCases(unittest.TestCase):
             for key, value in case["fields"].items():
                 self.assertIn(f'name="{key}"', self.html)
                 self.assertIsNotNone(value)
+
+    def test_spoken_briefs_without_punctuation_are_recorded(self) -> None:
+        # Speech returns no commas, so the unpunctuated form is the normal one
+        # and must be covered by a recorded case rather than assumed.
+        spoken = [c for c in self.cases["cases"] if "," not in c["brief"]]
+        self.assertTrue(spoken, "expected a recorded case for an unpunctuated spoken brief")
+        self.assertTrue(
+            any(len(c["fields"]) >= 3 for c in spoken),
+            "an unpunctuated brief must still fill several fields",
+        )
+
+    def test_a_workplace_never_swallows_the_words_after_it(self) -> None:
+        # Without a comma to stop it, "near X 20 minutes" used to record the
+        # commute inside the workplace name and search for a place that was
+        # never said.
+        for case in self.cases["cases"]:
+            place = case["fields"].get("workplace")
+            if place is None:
+                continue
+            self.assertNotRegex(
+                place,
+                r"(?i)\b\d[\d,.]*\s*(?:min(?:ute)?s?|sq\s?ft|sqft|sf|bed(?:room)?s?|br|dollars?)\b",
+                f"workplace {place!r} swallowed a measured quantity",
+            )
+            for joiner in (" with ", " and ", " within "):
+                self.assertNotIn(joiner, f" {place} ", f"workplace {place!r} ran into a new clause")
+
+    def test_a_spoken_district_reaches_the_filter(self) -> None:
+        spoken = {c["brief"]: c for c in self.cases["cases"]}
+        listed = [c for c in self.cases["cases"] if c["fields"].get("district")]
+        self.assertTrue(listed, "expected a recorded case setting a district")
+        multi = [c for c in listed if "," in c["fields"]["district"]]
+        self.assertTrue(multi, "expected a recorded case listing several districts")
+        for case in listed:
+            for number in case["fields"]["district"].split(","):
+                self.assertTrue(1 <= int(number) <= 28)
+
+    def test_an_impossible_district_is_dropped_not_sent(self) -> None:
+        # A misheard number must not become a filter that can match nothing.
+        bad = [c for c in self.cases["cases"] if "district 99" in c["brief"]]
+        self.assertTrue(bad, "expected a recorded out-of-range district case")
+        for case in bad:
+            self.assertIsNone(case["fields"].get("district"))
+            self.assertIn("99", case["unread"])
+
+    def test_place_names_holding_a_number_word_survive(self) -> None:
+        # The spoken-number pass must not rewrite "one-north" or "Block 71".
+        places = {c["fields"].get("workplace") for c in self.cases["cases"]}
+        self.assertIn("one-north", places)
+        self.assertIn("Block 71", places)
+
+    def test_spoken_number_words_only_convert_before_a_unit(self) -> None:
+        self.assertIn("const NUMBER_WORDS", self.html)
+        self.assertIn("function spokenNumbers", self.html)
+        self.assertIn("NUMBER_UNIT", self.html)
+        # A conversion is anchored to a following unit, never applied bare.
+        self.assertIn(r"(?=\\s+${NUMBER_UNIT})", self.html)
 
     def test_an_unparseable_brief_sets_nothing(self) -> None:
         blank = [c for c in self.cases["cases"] if not c["fields"]]

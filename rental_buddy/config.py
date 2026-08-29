@@ -13,6 +13,7 @@ DEFAULT_BOARD_PATH = PROJECT_ROOT / "harness" / "state" / "project.board.json"
 DEFAULT_STATIC_DIR = PROJECT_ROOT / "app" / "static"
 DEFAULT_RESTAURANT_CACHE_DB = PROJECT_ROOT / "artifacts" / "runtime" / "restaurant_cache.db"
 DEFAULT_RESTAURANT_SNAPSHOT_DB = PROJECT_ROOT / "artifacts" / "restaurant-discovery" / "singapore_food_places.db"
+DEFAULT_SCHOOL_LOCATIONS_DB = PROJECT_ROOT / "artifacts" / "school-education-locations" / "school_locations.db"
 
 
 def env_path(name: str, default: Path) -> Path:
@@ -38,6 +39,10 @@ def restaurant_cache_path() -> Path:
 
 def restaurant_snapshot_path() -> Path:
     return env_path("RENTAL_BUDDY_RESTAURANT_SNAPSHOT_DB", DEFAULT_RESTAURANT_SNAPSHOT_DB)
+
+
+def school_locations_path() -> Path:
+    return env_path("RENTAL_BUDDY_SCHOOL_LOCATIONS_DB", DEFAULT_SCHOOL_LOCATIONS_DB)
 
 
 def load_env_file(path: Path | None = None) -> list[str]:

@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Rental Buddy</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cesium/1.132.0/Widgets/widgets.css">
+  <script>
+    /* Which 3D source is available decides what the scene loads, and it is a
+       sub-kilobyte local answer. Ask now, in parallel with the 1.2 MB engine
+       download, instead of after the engine has booted. */
+    window.__configPromise = fetch('/api/config')
+      .then(response => response.json())
+      .catch(() => ({}));      // the config endpoint is optional
+  </script>
   <style>
     :root {
       color-scheme: dark;
@@ -92,7 +100,19 @@
     .hud-br { bottom:12px; right:calc(var(--rail) + 28px); text-align:right; }
     .hud-corner .k { color:rgba(0,255,255,.38); }
 
-    /* ---------- flight controls ---------- */
+    (async () => {
+  try {
+    const response = await fetch('/api/config');
+    const config = await response.json();
+    const nos = config.nosana || {};
+    nosanaConfig = { ...nos, configured: Boolean(nos.configured) };
+  } catch { nosanaConfig = { configured: false }; }
+  if (!nosanaConfig.configured && micButton && !micButton.hasAttribute('aria-disabled')) {
+    micButton.title = 'Speech will be read by the built-in parser: no Nosana endpoint is configured on this server.';
+  }
+})();
+
+/* ---------- flight controls ---------- */
     .controls { position:absolute; z-index:6; bottom:12px; left:50%; transform:translateX(-50%);
       display:flex; gap:6px; align-items:center; background:var(--glass-bg); backdrop-filter:blur(12px);
       -webkit-backdrop-filter:blur(12px); border:1px solid var(--glass-border); border-radius:11px; padding:6px; }
@@ -101,10 +121,9 @@
       text-transform:uppercase; padding:6px 10px; white-space:nowrap; transition:border-color .15s,color .15s; }
     .ctl:hover { border-color:var(--accent); color:var(--accent); }
     .ctl.on { border-color:var(--accent); color:var(--accent); background:var(--accent-dim); }
-    .ctl-sep { width:1px; align-self:stretch; background:var(--glass-border); margin:0 3px; }
 
     /* amenity layer toggles sit just above the flight controls */
-    .controls-layers { bottom:58px; }
+    .controls-layers { bottom:12px; }   /* the flight controls that sat below are gone */
     .ctl-hint { font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.1px;
       text-transform:uppercase; color:var(--text-dim); padding:6px 8px; white-space:nowrap; }
     .layer-ctl { display:inline-flex; align-items:center; gap:6px; }
@@ -231,25 +250,49 @@
     .warnbox { margin-top:9px; padding:8px 10px; border-radius:8px; background:rgba(255,180,84,.09);
       border:1px solid rgba(255,180,84,.22); color:var(--warn); font-size:11.5px; line-height:1.5; }
 
-    /* ---------- conversational brief ---------- */
-    .brief { background:rgba(8,8,14,.94); border-top:1px solid var(--glass-border); padding:11px 14px 0; }
-    .brief-row { display:flex; gap:9px; align-items:center; }
-    #brief-input { flex:1 1 auto; min-width:0; background:rgba(255,255,255,.05);
-      border:1px solid var(--glass-border); border-radius:10px; padding:10px 13px;
-      font-family:var(--font-mono); font-size:12.5px; }
-    #brief-input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-dim); }
+    /* ---------- spoken brief ---------- */
+    .brief { background:rgba(8,8,14,.94); border-top:1px solid var(--glass-border); padding:10px 14px 2px; }
 
-    /* Placeholder only: this control is deliberately inert until a real speech
-       layer lands, and it says so rather than miming a working microphone. */
-    .mic { display:flex; align-items:center; gap:7px; flex:0 0 auto; cursor:not-allowed;
-      background:rgba(255,255,255,.03); border:1px dashed var(--glass-border); border-radius:10px;
-      padding:9px 12px; color:var(--text-dim); font-family:var(--font-mono); font-size:9px;
-      letter-spacing:1.1px; text-transform:uppercase; }
-    .mic:hover { border-color:rgba(255,180,84,.45); color:var(--warn); }
+    /* The microphone is the primary control, so it is sized like one. */
+    .mic { display:flex; align-items:center; gap:8px; flex:0 0 auto; cursor:pointer;
+      background:var(--accent-dim); border:1px solid rgba(0,212,255,.42); border-radius:8px;
+      padding:9px 14px; min-height:36px; color:var(--accent); font-family:var(--font-mono);
+      font-size:11px; font-weight:700; letter-spacing:1.3px; text-transform:uppercase;
+      position:relative; transition:background .15s, border-color .15s, color .15s; }
+    .mic:hover { background:rgba(0,212,255,.2); border-color:var(--accent); color:var(--text-primary); }
+    .mic:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+
+    /* Listening is a live state, so it is shown as one and not merely written. */
+    .mic.listening { background:rgba(255,90,110,.16); border-color:rgba(255,90,110,.6); color:#ff8fa3; }
+    .mic.listening .mic-glyph { animation:mic-live 1.1s ease-in-out infinite; }
+    .mic.listening::after { content:""; position:absolute; inset:-4px; border-radius:11px;
+      border:1px solid rgba(255,90,110,.45); animation:mic-ring 1.6s ease-out infinite; pointer-events:none; }
+    @keyframes mic-live { 0%,100%{opacity:1} 50%{opacity:.4} }
+    @keyframes mic-ring { 0%{transform:scale(1);opacity:.7} 100%{transform:scale(1.07);opacity:0} }
+
+    /* No speech engine in this browser: the control is not drawn as a working
+       microphone, because pressing it could never listen. */
+    .mic[aria-disabled="true"] { cursor:not-allowed; background:rgba(255,255,255,.03);
+      border:1px dashed var(--glass-border); color:var(--text-dim); }
+    .mic[aria-disabled="true"]:hover { border-color:rgba(255,180,84,.45); color:var(--warn); }
+    .mic[aria-disabled="true"]::after { content:none; }
+
     .mic-glyph { width:9px; height:14px; border-radius:5px 5px 4px 4px; border:1.5px solid currentColor;
-      position:relative; flex:0 0 auto; }
-    .mic-glyph::after { content:""; position:absolute; left:50%; bottom:-5px; width:7px; height:1.5px;
+      position:relative; flex:0 0 auto; margin-bottom:2px; }
+    .mic-glyph::after { content:""; position:absolute; left:50%; bottom:-4px; width:7px; height:1.5px;
       margin-left:-3.5px; background:currentColor; }
+
+    /* What the microphone heard, verbatim. */
+    .brief-heard { flex:1 1 auto; min-width:0; font-family:var(--font-mono); font-size:13px;
+      line-height:1.5; color:var(--text-primary); overflow-wrap:anywhere; }
+    .brief-heard .hint { color:var(--text-dim); font-size:12px; }
+    .brief-heard .interim { color:var(--text-secondary); font-style:italic; }
+    .brief-heard .said { color:var(--text-primary); }
+    .brief-heard .said::before { content:"\201C"; color:var(--text-dim); }
+    .brief-heard .said::after { content:"\201D"; color:var(--text-dim); }
+    .brief-heard .failed { color:var(--warn); font-size:12px; }
+    .brief-source { display:block; font-family:var(--font-mono); font-size:8.5px; letter-spacing:.7px;
+      text-transform:uppercase; color:var(--text-dim); margin-top:3px; }
 
     .chips-row { display:flex; flex-wrap:wrap; gap:6px; padding:9px 0 2px; min-height:14px; }
     .brief-chip { display:inline-flex; align-items:center; gap:6px; border-radius:999px;
@@ -268,11 +311,19 @@
     .chip-click:hover { border-color:var(--accent); color:var(--text-primary); }
     .chip-on { border-color:var(--accent); background:var(--accent-dim); color:var(--text-primary); }
 
-    /* ---------- lifestyle preference chips ---------- */
-    .prefs { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding:8px 16px;
-      border-top:1px solid var(--glass-border); background:rgba(8,8,14,.94);
+    /* ---------- lifestyle preferences ---------- */
+    .pref-holder { position:relative; flex:0 0 auto; }
+    #pref-toggle b { color:var(--accent); font-weight:700; }
+    #pref-toggle[aria-expanded="true"] { border-color:var(--accent); color:var(--accent); }
+    .pref-pop { position:absolute; bottom:calc(100% + 8px); right:0; z-index:20; width:max(280px,26vw);
+      display:flex; flex-direction:column; gap:9px; padding:11px; border-radius:11px;
+      background:rgba(10,11,18,.98); border:1px solid var(--glass-border);
+      box-shadow:0 12px 34px rgba(0,0,0,.6);
       font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.1px; text-transform:uppercase; }
-    .prefs-label { color:var(--text-dim); }
+    /* A class-level display beats the user-agent [hidden] rule, so the closed
+       state has to be stated here or the panel opens itself. */
+    .pref-pop[hidden] { display:none; }
+    .pref-pop-row { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
     .prefs-chips { display:flex; gap:6px; flex-wrap:wrap; }
     .prefs-chips:empty::after { content:"none — showing every property that fits budget and size";
       color:var(--text-dim); text-transform:none; letter-spacing:.4px; font-size:10px; }
@@ -286,15 +337,17 @@
     .pref-add, .pref-policy select { background:rgba(255,255,255,.04); color:var(--text-secondary);
       border:1px solid var(--glass-border); border-radius:8px; padding:4px 7px;
       font-family:var(--font-mono); font-size:9.5px; }
-    .pref-policy { display:inline-flex; align-items:center; gap:5px; color:var(--text-dim); margin-left:auto; }
+    .pref-policy { display:inline-flex; align-items:center; gap:5px; color:var(--text-dim); }
 
     .console { border-top:1px solid var(--glass-border); background:rgba(8,8,14,.94);
       padding:11px 14px; display:flex; gap:11px; align-items:flex-end; flex-wrap:wrap; }
     .console label { display:grid; gap:5px; font-family:var(--font-mono); font-size:8.8px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-dim); }
+    .console { position:relative; }
     .console input,.console select { background:rgba(255,255,255,.05); border:1px solid var(--glass-border);
-      border-radius:8px; padding:8px 10px; font-family:var(--font-mono); font-size:12.5px; min-width:0; width:112px; }
+      border-radius:8px; padding:8px 10px; font-family:var(--font-mono); font-size:12.5px; min-width:0; width:96px; }
+    .console input[name=district] { width:72px; }
     .console input:focus,.console select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-dim); }
-    .console input[name=workplace] { width:172px; }
+    .console input[name=workplace] { width:150px; }
     .btn { background:var(--accent); color:#04121a; border:0; border-radius:8px; padding:9px 18px; cursor:pointer;
       font-family:var(--font-mono); font-size:11px; font-weight:700; letter-spacing:1.3px; text-transform:uppercase;
       min-height:36px; transition:filter .15s; }
@@ -314,6 +367,12 @@
     .plot-note .small { margin-top:9px; font-size:10.5px; line-height:1.85; letter-spacing:.5px; color:var(--text-secondary); text-transform:none; }
     .plot-note .small code { background:rgba(255,255,255,.07); padding:1px 5px; border-radius:4px; }
     .plot-note .btn { pointer-events:auto; margin-top:14px; }
+    /* An idle scene is waiting, not failing, so the opening cue drops the
+       warning colour the other plot notes carry. */
+    .plot-note .big.cue { color:var(--accent); text-shadow:0 0 10px var(--accent-glow); }
+
+    .rail-idle { margin:0; padding:14px 6px; font-family:var(--font-mono); font-size:10.5px;
+      line-height:1.85; letter-spacing:.5px; color:var(--text-secondary); }
 
     .skeleton { height:58px; border-radius:10px; flex:0 0 auto;
       background:linear-gradient(100deg,rgba(255,255,255,.03) 30%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.03) 70%);
@@ -350,7 +409,6 @@
       .readout { grid-template-columns:1fr; }
       .console { padding:10px; gap:9px; }
       .console label { flex:1 1 100%; }
-      .ctl-orbit { display:none; }
     }
   </style>
 </head>
@@ -401,14 +459,6 @@
 
     <div class="controls controls-layers" id="layer-toggles"></div>
 
-    <div class="controls">
-      <button class="ctl" type="button" id="ctl-fit">Fit shortlist</button>
-      <button class="ctl" type="button" id="ctl-tilt">Tilt</button>
-      <button class="ctl ctl-orbit" type="button" id="ctl-orbit">Orbit</button>
-      <div class="ctl-sep"></div>
-      <button class="ctl" type="button" id="ctl-north">North up</button>
-      <button class="ctl" type="button" id="ctl-top">Top down</button>
-    </div>
   </div>
 
     <aside class="rail rail-left">
@@ -422,30 +472,11 @@
     </aside>
   </div>
 
-  <div class="prefs" id="prefs">
-    <span class="prefs-label">Must have</span>
-    <div class="prefs-chips" id="pref-chips"></div>
-    <select class="pref-add" id="pref-add"><option value="">+ Add preference…</option></select>
-    <label class="pref-policy" title="What to do with a property whose evidence is missing or whose provider failed">
-      Unverifiable
-      <select id="pref-policy">
-        <option value="keep">keep &amp; warn</option>
-        <option value="exclude">exclude</option>
-      </select>
-    </label>
-  </div>
-
-  <div class="brief">
-    <div class="brief-row">
-      <button class="mic" type="button" id="mic-button" aria-disabled="true"
-              title="Voice input is not connected yet. Type or use the fields below.">
-        <span class="mic-glyph" aria-hidden="true"></span>
-        <span class="mic-label">Voice — not active yet</span>
-      </button>
-      <input id="brief-input" type="text" autocomplete="off"
-             placeholder="Describe what you need — e.g. S$3,500, at least 600 sqft, 2 bed near SGInnovate, 20 min">
-      <button class="btn" type="button" id="brief-read">Read brief</button>
-    </div>
+  <!-- Shown only when the microphone has something to report: what it heard,
+       the fields read from it, and anything it could not place. Kept out of the
+       layout entirely the rest of the time so the scene keeps the height. -->
+  <div class="brief" id="brief" hidden>
+    <div class="brief-heard" id="brief-heard" aria-live="polite"></div>
     <div class="chips-row" id="brief-chips" aria-live="polite"></div>
   </div>
 
@@ -453,10 +484,36 @@
     <label>Budget / mo<input name="monthly_budget" type="number" min="500" step="50" value="3500" required></label>
     <label>Min sqft<input name="minimum_sqft" type="number" min="100" step="10" value="600" required></label>
     <label>Beds<select name="bedrooms"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+    <label>District<input name="district" type="text" inputmode="numeric" placeholder="any"></label>
     <label>Workplace<input name="workplace" value="SGInnovate" placeholder="Office or address"></label>
     <label>Max commute<input name="maximum_commute_minutes" type="number" min="5" step="5" value="20"></label>
+    <button class="mic" type="button" id="mic-button" aria-pressed="false" title="Search by voice">
+      <span class="mic-glyph" aria-hidden="true"></span>
+      <span class="mic-label" id="mic-label">Speak</span>
+    </button>
     <button class="btn" type="submit" id="search-button">Acquire</button>
     <span class="spacer"></span>
+
+    <!-- Preferences keep every capability they had; they simply stop holding a
+         whole row open above the scene. The count is on the button, so a filter
+         that is silently narrowing the results can never be out of sight. -->
+    <div class="pref-holder">
+      <button class="btn btn-ghost" type="button" id="pref-toggle" aria-expanded="false"
+              aria-controls="pref-pop">Must have <b id="pref-count">none</b></button>
+      <div class="pref-pop" id="pref-pop" hidden>
+        <div class="prefs-chips" id="pref-chips"></div>
+        <div class="pref-pop-row">
+          <select class="pref-add" id="pref-add"><option value="">+ Add preference…</option></select>
+          <label class="pref-policy" title="What to do with a property whose evidence is missing or whose provider failed">
+            Unverifiable
+            <select id="pref-policy">
+              <option value="keep">keep &amp; warn</option>
+              <option value="exclude">exclude</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
     <span class="loadfile"><button class="btn btn-ghost" type="button" id="loadfile-btn">Load enrichment</button>
     <input type="file" id="artifact-input" accept=".json,application/json"></span>
   </form>
@@ -485,7 +542,18 @@
    No key is ever read from, or written to, the repository.
    ========================================================================== */
 
-const SINGAPORE = { lon: 103.8198, lat: 1.3521 };
+/* The opening frame. A session used to start pointed straight down at an
+   anonymous square of island, which tells the operator neither where they are
+   nor that the scene is three-dimensional at all. It now starts tilted onto
+   Marina Bay Sands: the towers and the SkyPark mass against the bay, so the
+   city and the third dimension both read in the first frame. Without a 3D
+   source there is nothing to tilt onto, so the flat map centres on the same
+   place looking down. */
+const MARINA_BAY_SANDS = { lon: 103.8607, lat: 1.2834 };
+const OPENING_HEADING = 118;          // looking ESE, across the bay onto the towers
+const OPENING_PITCH = -25;
+const OPENING_RANGE = 2000;           // metres back from the towers
+const OPENING_FLAT_ALTITUDE = 6000;   // metres, the 2D fallback
 
 const form = document.querySelector('#search-form');
 const statusLine = document.querySelector('#status');
@@ -495,12 +563,15 @@ const contactsEl = document.querySelector('#contacts');
 const dossierEl = document.querySelector('#dossier');
 const plotNote = document.querySelector('#plot-note');
 
-const state = { candidates: [], workplace: null, tracked: null };
+/* `searched` separates a session nobody has asked anything of yet from one
+   whose screen came back empty: the first is an invitation, the second a
+   result. */
+const state = { candidates: [], workplace: null, tracked: null, searched: false };
+const schoolLoads = new Map();
 const restaurantLoads = new Map();
 let viewer = null;
 let sceneReady = false;
 let pendingRender = false;
-let orbiting = false;
 let contactEntities = [];
 
 /* ---------- helpers ---------- */
@@ -580,26 +651,35 @@ async function buildScene() {
   scene.globe.baseColor = Cesium.Color.fromCssColorString('#05070c');
   scene.backgroundColor = Cesium.Color.fromCssColorString('#04060a');
   scene.skyAtmosphere.show = true;
+  // Six star-field faces are 847 KB, fetched while the photogrammetry tiles are
+  // ramping, for a sky this camera never frames. The scene background already
+  // reads as space. Set this back to true to restore the stars.
+  scene.skyBox.show = false;
   scene.fog.enabled = false;
   scene.globe.enableLighting = false;
   scene.globe.showGroundAtmosphere = false;
   viewer.cesiumWidget.creditContainer.style.pointerEvents = 'auto';
   document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE';
 
-  camera().setView({
-    destination: Cesium.Cartesian3.fromDegrees(SINGAPORE.lon, SINGAPORE.lat, 42000),
-    orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 },
-  });
+  // Framed before the 3D source is known so the first tiles requested are the
+  // ones the operator will actually be looking at. It is re-applied once that
+  // source settles, because the 2D fallback morphs the camera out from under it.
+  frameOpeningView({ flat: false });
 
   scene.postRender.addEventListener(updateCameraHud);
-  scene.canvas.addEventListener('pointerdown', () => setOrbit(false));
   // Terrain and imagery stream in after the camera has stopped moving, so on
   // demand there would be nothing left to ask for the frame that shows them.
   scene.globe.tileLoadProgressEvent.addEventListener(redraw);
 
-  document.querySelector('#hud-terrain').textContent = await attachTerrain();
+  // The 3D source is settled first, because it decides whether a terrain mesh
+  // is worth fetching at all: photogrammetry carries its own ground and hides
+  // the globe, and the 2D fallback has no relief to show. Only the Ion branch
+  // draws imagery on real elevation.
+  const source = await attachPhotorealistic();
+  document.querySelector('#hud-terrain').textContent =
+    source === 'ion' ? await attachTerrain() : TERRAIN_UNUSED[source];
+  frameOpeningView();
   redraw();
-  await attachPhotorealistic();
 
   sceneReady = true;
   sceneState('LIVE');
@@ -619,6 +699,12 @@ function redraw() {
 /* Keyless global elevation (Re:Earth quantized-mesh, CC BY 4.0). Without it the
    globe is a flat ellipsoid; with it the ground has real relief. Failure is
    silent and simply leaves the flat provider in place. */
+/* Why no elevation was fetched, stated rather than left blank. */
+const TERRAIN_UNUSED = {
+  google: 'GOOGLE MESH · GLOBE OFF',
+  flat: 'NOT USED · 2D MAP',
+};
+
 async function attachTerrain() {
   try {
     viewer.terrainProvider = await Cesium.CesiumTerrainProvider.fromUrl(
@@ -761,11 +847,10 @@ function dropOwnExtrusions(label) {
 /* Google Photorealistic 3D Tiles, only when the server reports a configured
    key. Without one the scene stays on keyless OSM imagery and says so. */
 async function attachPhotorealistic() {
-  let config = {};
-  try {
-    const response = await fetch('/api/config');
-    config = await response.json();
-  } catch { /* config endpoint is optional */ }
+  // Already in flight since the page started parsing; re-asked only if that
+  // early request never got made.
+  const config = (await (window.__configPromise ||
+    fetch('/api/config').then(response => response.json()).catch(() => ({})))) || {};
 
   // Best available wins: Google photogrammetry, then Cesium's tiled OSM
   // buildings, then the Overpass extrusions this page builds itself.
@@ -797,7 +882,7 @@ async function attachPhotorealistic() {
       // extruded itself would sit inside that mesh as duplicate blocks.
       dropOwnExtrusions('GOOGLE PHOTOREALISTIC MESH');
       document.querySelector('#hud-imagery').textContent = 'GOOGLE PHOTOREALISTIC 3D';
-      return;
+      return 'google';
     } catch (error) {
       document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · 3D TILES FAILED';
       console.warn('photorealistic 3d tiles unavailable', error);
@@ -815,7 +900,7 @@ async function attachPhotorealistic() {
       sceneIs3D = true;
       dropOwnExtrusions('CESIUM ION OSM BUILDINGS');
       document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · ION OSM BUILDINGS';
-      return;
+      return 'ion';
     } catch (error) {
       console.warn('cesium ion osm buildings unavailable', error);
     }
@@ -825,6 +910,7 @@ async function attachPhotorealistic() {
   // 3D scene with nothing three-dimensional in it.
   useFlatView();
   document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · 2D MAP (NO 3D KEY)';
+  return 'flat';
 }
 
 /* A 2D map: real imagery, real positions, no invented massing. Tilt and orbit
@@ -843,14 +929,6 @@ function useFlatView() {
   const scene = document.querySelector('#hud-scene');
   if (scene) scene.textContent = '2D MAP';
   redraw();
-  for (const id of ['#ctl-tilt', '#ctl-orbit']) {
-    const control = document.querySelector(id);
-    if (control) {
-      control.disabled = true;
-      control.classList.remove('on');
-      control.title = 'Needs a 3D scene; none is available without a 3D building source';
-    }
-  }
 }
 
 function clearEntities() {
@@ -1016,7 +1094,7 @@ const AMENITY_LAYERS = [
   { key: 'food', label: 'Food', colour: '#ff8fa3', size: 6,
     tag: it => String(it.name || '').toUpperCase() },
 ];
-const layerOn = { transit: true, mrt: true, shops: true, schools: false, food: true };
+const layerOn = { transit: true, mrt: true, shops: true, schools: true, food: true };
 
 const hasFix = it => Number.isFinite(it.latitude) && Number.isFinite(it.longitude);
 
@@ -1024,13 +1102,17 @@ const hasFix = it => Number.isFinite(it.latitude) && Number.isFinite(it.longitud
    returned without coordinates (shown, never silently dropped). */
 function amenityPoints(c) {
   const n = c.nearby || {};
+  const schools = c.schools || {};
   const restaurants = c.restaurants || {};
   const verified = n.status === 'verified';
   const raw = {
     transit: verified ? (n.bus_stops || []) : [],
     mrt: verified ? (n.mrt_stations || []) : [],
     shops: verified ? (n.groceries || []) : [],
-    schools: verified ? (n.schools || []) : [],
+    // The education layer is the authoritative 358-location dataset. Older
+    // loaded artifacts can still fall back to their packaged nearby schools.
+    schools: schools.status === 'verified' ? (schools.items || [])
+      : (!schools.status && verified ? (n.schools || []) : []),
     // `items` is the restaurant API contract; `places` keeps older artifacts loadable.
     food: restaurants.status === 'verified' ? (restaurants.items || restaurants.places || []) : [],
   };
@@ -1095,9 +1177,9 @@ function drawTransit() {
           disableDepthTestDistance: Number.POSITIVE_INFINITY,
         },
       };
-      // Dense restaurant results keep every point, but only label the nearest
-      // five so 20–30 names do not collapse into an unreadable block.
-      if (layer.key !== 'food' || index < 5) {
+      // Dense school and restaurant results keep every point, but only label
+      // the nearest five so 20–30 names remain readable.
+      if (!['food','schools'].includes(layer.key) || index < 5) {
         entity.label = {
           text: layer.tag(item),
           font: '9px ui-monospace, monospace',
@@ -1172,15 +1254,40 @@ function contactSphere() {
   return positions.length ? Cesium.BoundingSphere.fromPoints(positions) : null;
 }
 
+/* Put the camera on the opening frame. `flat` defaults to whatever the scene
+   actually is, and is forced only during boot, before the 3D source has been
+   settled. A duration of 0 sets the view outright rather than flying. */
+function frameOpeningView({ duration = 0, flat = !sceneIs3D } = {}) {
+  if (!viewer || viewer.isDestroyed()) return;
+  if (flat) {
+    camera().setView({
+      destination: Cesium.Cartesian3.fromDegrees(
+        MARINA_BAY_SANDS.lon, MARINA_BAY_SANDS.lat, OPENING_FLAT_ALTITUDE),
+      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 },
+    });
+  } else {
+    // A sphere around the towers rather than a computed eye position: the
+    // heading, tilt and standoff below then read as the framing they are.
+    const towers = new Cesium.BoundingSphere(
+      Cesium.Cartesian3.fromDegrees(MARINA_BAY_SANDS.lon, MARINA_BAY_SANDS.lat, 120), 400);
+    camera().flyToBoundingSphere(towers, {
+      duration,
+      offset: new Cesium.HeadingPitchRange(
+        Cesium.Math.toRadians(OPENING_HEADING),
+        Cesium.Math.toRadians(OPENING_PITCH),
+        OPENING_RANGE),
+    });
+  }
+  redraw();
+}
+
 function fitContacts(pitchDegrees, headingDegrees) {
   if (!viewer || !sceneReady) return;
   const sphere = contactSphere();
   if (!sphere) {
-    camera().flyTo({
-      destination: Cesium.Cartesian3.fromDegrees(SINGAPORE.lon, SINGAPORE.lat, 42000),
-      orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 },
-      duration: 1.4,
-    });
+    // Nothing placed to frame, so the camera goes home — the same opening frame
+    // the session started on, rather than a second, different default view.
+    frameOpeningView({ duration: 1.4 });
     return;
   }
   // A floor on the radius keeps a single contact from filling the whole screen.
@@ -1228,23 +1335,6 @@ function updateCameraHud() {
     altitude > 1000 ? `${(altitude / 1000).toFixed(1)} KM` : `${Math.round(altitude)} M`);
   hudSet('hdg', '#hud-hdg', `${Math.round((Cesium.Math.toDegrees(camera().heading) + 360) % 360)}°`);
   hudSet('pitch', '#hud-pitch', `${Math.round(Cesium.Math.toDegrees(camera().pitch))}°`);
-}
-
-const ORBIT_RADIANS_PER_SECOND = 0.096;
-let orbitLastFrame = 0;
-function setOrbit(on) {
-  orbiting = on;
-  document.querySelector('#ctl-orbit').classList.toggle('on', on);
-  if (on) { orbitLastFrame = 0; requestAnimationFrame(orbitStep); }
-}
-// Turned by elapsed time, not by frame, so the orbit runs at one speed whether
-// the display refreshes at 60 Hz or 120 Hz.
-function orbitStep(now) {
-  if (!orbiting || !viewer) return;
-  const elapsed = orbitLastFrame ? Math.min((now - orbitLastFrame) / 1000, 0.1) : 0;
-  orbitLastFrame = now;
-  if (elapsed) camera().rotateRight(ORBIT_RADIANS_PER_SECOND * elapsed);
-  requestAnimationFrame(orbitStep);
 }
 
 /* ---------- evidence layers ---------- */
@@ -1398,7 +1488,41 @@ function nearbyLayer(candidate) {
       `Amenity lookup failed (${escapeHtml(n.reason || 'unknown reason')}).`,
       `${n.provider || 'map provider'}${checkedAt(n.checked_at)}`);
   }
-  return layer('pending', 'pending', 'Nearby', 'Bus, MRT, grocery, and school data not yet retrieved from a real source.');
+  return layer('pending', 'pending', 'Nearby', 'Bus, MRT, and grocery data not yet retrieved from a real source.');
+}
+
+function schoolsLayer(candidate) {
+  const schools = candidate.schools || {};
+  const items = schools.items || [];
+  if (schools.status === 'verified') {
+    const rows = items.slice(0, 10).map(item => {
+      const category = String(item.category || item.kind || 'education institution').replace(/_/g, ' ');
+      const sourceAddress = String(item.address || '');
+      const postcode = String(item.postal_code || '');
+      const address = postcode && !sourceAddress.includes(postcode)
+        ? `${sourceAddress} · Singapore ${postcode}` : sourceAddress;
+      return `<div class="restaurant-row"><b>${escapeHtml(item.name)}</b>` +
+        `<span>${escapeHtml(category)} · ${escapeHtml(address)} · ${escapeHtml(String(item.straight_line_distance_m))}m*</span></div>`;
+    }).join('');
+    const more = items.length > 10
+      ? `<span class="prov">+${items.length - 10} more points in the Schools layer</span>` : '';
+    return layer('verified', `${items.length} sourced`, 'Schools & education',
+      rows ? `<div class="restaurant-list">${rows}</div>${more}` : 'No education locations found in the search radius.',
+      `${schools.provider || 'education location dataset'}${checkedAt(schools.dataset_checked_at || schools.checked_at)}` +
+      ` · nearest sourced institutions, not a quality, admission, or catchment ranking` +
+      ` · operational status not checked · *straight-line distance, not walking or travel time`);
+  }
+  if (schools.status === 'loading') {
+    return layer('pending', 'acquiring', 'Schools & education',
+      'Looking up up to 30 verified education locations around this property.');
+  }
+  if (schools.status === 'unresolved') {
+    return layer('unresolved', 'unresolved', 'Schools & education',
+      `School lookup failed (${escapeHtml(schools.reason || 'snapshot unavailable')}). No locations were invented.`,
+      `${schools.provider || 'education location dataset'}${checkedAt(schools.checked_at)}`);
+  }
+  return layer('pending', 'pending', 'Schools & education',
+    'Nearby education locations load automatically from the verified Singapore snapshot.');
 }
 
 function restaurantsLayer(candidate) {
@@ -1473,7 +1597,8 @@ function pips(candidate) {
   const cm = candidate.commute || {};
   const commutePip = cm.status === 'verified' ? (cm.within_limit === false ? 'warn' : 'ok') : grade(cm.status);
   return [grade((candidate.location || {}).status), commutePip,
-          grade((candidate.nearby || {}).status), grade((candidate.restaurants || {}).status),
+          grade((candidate.nearby || {}).status), grade((candidate.schools || {}).status),
+          grade((candidate.restaurants || {}).status),
           grade((candidate.availability || {}).status)]
     .map(k => `<div class="pip ${k}"></div>`).join('');
 }
@@ -1481,7 +1606,13 @@ function pips(candidate) {
 function renderContacts() {
   const list = state.candidates;
   document.querySelector('#contacts-count').textContent = list.length ? `${list.length} PROPERTIES` : '—';
-  if (!list.length) { contactsEl.innerHTML = ''; return; }
+  if (!list.length) {
+    // Nothing is screened until the operator asks for it, so an untouched
+    // session shows the invitation rather than an empty panel.
+    contactsEl.innerHTML = state.searched ? '' :
+      `<p class="rail-idle">No shortlist yet. Give a brief — budget, size, bedrooms — and <b>Acquire</b> to screen the packaged signed-rent model.</p>`;
+    return;
+  }
 
   contactsEl.innerHTML = list.map((candidate, i) => {
     const hasFix = candidate.location && candidate.location.status === 'verified';
@@ -1499,7 +1630,7 @@ function renderContacts() {
       <p class="contact-name">${escapeHtml(candidate.building)}</p>
       <p class="contact-sub">D${escapeHtml(candidate.district || '—')} · ${escapeHtml(String(candidate.unit_profile.size_sqft))} sqft · ${escapeHtml(String(candidate.unit_profile.bedrooms))}br · ${money(candidate.rental_evidence.fair_rent_expected)}</p>
       <p class="contact-sub">${sub}</p>
-      <div class="contact-bar" title="position · commute · nearby · restaurants · availability">${pips(candidate)}</div>
+      <div class="contact-bar" title="position · commute · nearby · schools · restaurants · availability">${pips(candidate)}</div>
     </button>`;
   }).join('');
 
@@ -1543,7 +1674,7 @@ function renderDossier() {
     ${dossierSection('03', 'Map and commute',
       workplaceLayer() + commuteLayer(candidate))}
     ${dossierSection('04', 'What is nearby',
-      nearbyLayer(candidate) + restaurantsLayer(candidate))}
+      nearbyLayer(candidate) + schoolsLayer(candidate) + restaurantsLayer(candidate))}
   </div>`;
 }
 
@@ -1558,6 +1689,7 @@ function track(i) {
   syncScene(false);
   if (state.tracked !== null) {
     flyToContact(state.tracked);
+    void ensureSchools(state.tracked);
     void ensureRestaurants(state.tracked);
   }
 }
@@ -1570,7 +1702,10 @@ function renderPlotNote() {
   document.querySelector('#hud-fix').textContent = fixed;
   document.querySelector('#hud-nofix').textContent = total - fixed;
 
-  if (!total) {
+  if (!total && !state.searched) {
+    plotNote.innerHTML = `<div class="big cue">Marina Bay · standing by</div>
+      <div class="small">No shortlist has been screened yet. Set a budget and size, then <b>Acquire</b>; the properties that match are placed in the scene, and picking one from the shortlist flies the camera to it.</div>`;
+  } else if (!total) {
     plotNote.innerHTML = `<div class="big">No properties</div>
       <div class="small">Set a budget and size, then <b>Acquire</b> to screen the packaged signed-rent model.</div>`;
   } else if (!fixed) {
@@ -1705,6 +1840,60 @@ async function hydrateAmenities(candidates = state.candidates.slice()) {
   }
 }
 
+async function ensureSchools(index) {
+  const candidate = state.candidates[index];
+  if (!candidate) return;
+  const existing = candidate.schools || {};
+  if (existing.status === 'verified' || existing.status === 'unresolved') return;
+  if (schoolLoads.has(candidate)) return schoolLoads.get(candidate);
+
+  candidate.schools = { status:'loading', provider:'singapore_education_locations', items:[] };
+  renderContacts();
+  if (state.candidates[state.tracked] === candidate) {
+    renderDossier();
+    renderLayerToggles();
+  }
+
+  const params = new URLSearchParams({
+    project: candidate.normalized_building || candidate.building,
+    radius_m: '3000',
+    limit: '30',
+  });
+  const pending = (async () => {
+    try {
+      const response = await fetch(`/api/schools?${params}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || `School lookup failed (HTTP ${response.status})`);
+      candidate.schools = data.schools || { status:'unresolved', provider:'singapore_education_locations',
+        reason:'empty_response', items:[] };
+      if ((candidate.location || {}).status !== 'verified' && (data.location || {}).status === 'verified') {
+        candidate.location = data.location;
+      }
+    } catch (error) {
+      candidate.schools = { status:'unresolved', provider:'singapore_education_locations',
+        reason:String(error.message || error), items:[] };
+    } finally {
+      schoolLoads.delete(candidate);
+      renderContacts();
+      if (state.candidates[state.tracked] === candidate) {
+        renderDossier();
+        renderLayerToggles();
+      }
+      syncScene(false);
+    }
+  })();
+  schoolLoads.set(candidate, pending);
+  return pending;
+}
+
+async function hydrateSchools(candidates = state.candidates.slice()) {
+  // The lookup is local and cheap, but keep a deterministic request order.
+  for (const candidate of candidates) {
+    const index = state.candidates.indexOf(candidate);
+    if (index >= 0) await ensureSchools(index);
+  }
+}
+
 async function ensureRestaurants(index) {
   const candidate = state.candidates[index];
   if (!candidate) return;
@@ -1769,6 +1958,7 @@ async function hydrateRestaurants(candidates = state.candidates.slice()) {
 
 /* ---------- render pipeline ---------- */
 function renderResult(data, sourceNote) {
+  state.searched = true;
   state.candidates = data.candidates || [];
   state.workplace = deriveWorkplace(data);
   state.tracked = null;
@@ -1783,7 +1973,7 @@ function renderResult(data, sourceNote) {
   renderPlotNote();
   renderLayerToggles();
   syncScene(true);
-  void hydrateAmenities().then(() => { renderDossier(); return hydrateRestaurants(); });
+  void hydrateAmenities().then(hydrateSchools).then(hydrateRestaurants);
   void hydrateCommutes();
 }
 
@@ -1855,7 +2045,28 @@ function setPreference(key, value) {
   return true;
 }
 
+const prefToggle = document.querySelector('#pref-toggle');
+const prefPop = document.querySelector('#pref-pop');
+const prefCount = document.querySelector('#pref-count');
+
+function setPrefsOpen(open) {
+  prefPop.hidden = !open;
+  prefToggle.setAttribute('aria-expanded', String(open));
+}
+prefToggle.addEventListener('click', () => setPrefsOpen(prefPop.hidden));
+// A click anywhere else closes it, so the panel never sits over the scene.
+document.addEventListener('click', event => {
+  if (!prefPop.hidden && !event.target.closest('.pref-holder')) setPrefsOpen(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !prefPop.hidden) { setPrefsOpen(false); prefToggle.focus(); }
+});
+
 function renderPrefChips() {
+  prefCount.textContent = prefState.size ? String(prefState.size) : 'none';
+  prefToggle.title = prefState.size
+    ? `${prefState.size} preference${prefState.size > 1 ? 's' : ''} narrowing the results`
+    : 'No preferences set — showing every property that fits budget and size';
   const host = document.querySelector('#pref-chips');
   host.innerHTML = [...prefState.entries()].map(([key, value]) => {
     const def = filterDefinitions.find(f => f.key === key) || { label: key, unit: '', measure: '' };
@@ -1904,6 +2115,7 @@ function filterEvaluationBlock(candidate) {
 /* ---------- actions ---------- */
 async function search(event) {
   if (event && event.preventDefault) event.preventDefault();
+  state.searched = true;
   statusLine.textContent = 'Searching historical signed-rent evidence…';
   searchButton.disabled = true;
   renderLoading();
@@ -1954,8 +2166,44 @@ form.addEventListener('submit', search);
    rule below matches text the user actually wrote: a field the brief does not
    mention is left alone rather than guessed, and anything the parser could not
    place is shown back as an unread chip instead of being silently dropped. */
+/* Speech returns numbers as words as readily as digits, and which one you get
+   varies by browser and by phrase. Words are turned into digits only where a
+   unit follows them, so a quantity is understood while a place name that merely
+   contains a number word is untouched: "one-north" stays one-north, and
+   "three thousand five hundred dollars" becomes 3500 dollars. */
+const NUMBER_WORDS = {
+  zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8,
+  nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15,
+  sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30,
+  forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90,
+};
+const NUMBER_SCALES = { hundred: 100, thousand: 1000 };
+const NUMBER_UNIT = '(?:dollars?|bucks?|sq\\s?ft|sqft|sf|square\\s+feet|bed(?:room)?s?|br|min(?:ute)?s?|k)\\b';
+const NUMBER_TOKEN = '(?:' + [...Object.keys(NUMBER_WORDS), ...Object.keys(NUMBER_SCALES), 'and'].join('|') + ')';
+const NUMBER_PHRASE = new RegExp(
+  `\\b(${NUMBER_TOKEN}(?:[\\s-]+${NUMBER_TOKEN})*)(?=\\s+${NUMBER_UNIT})`, 'gi');
+
+function wordsToNumber(words) {
+  let total = 0;
+  let current = 0;
+  for (const word of words.toLowerCase().split(/[\s-]+/)) {
+    if (word === 'and') continue;
+    if (word in NUMBER_WORDS) current += NUMBER_WORDS[word];
+    else if (word === 'hundred') current = (current || 1) * 100;
+    else if (word === 'thousand') { total += (current || 1) * 1000; current = 0; }
+  }
+  return total + current;
+}
+
+function spokenNumbers(text) {
+  return text.replace(NUMBER_PHRASE, match => {
+    const value = wordsToNumber(match);
+    return value > 0 ? String(value) : match;
+  });
+}
+
 function parseBrief(text) {
-  const source = String(text || '');
+  const source = spokenNumbers(String(text || ''));
   const lower = source.toLowerCase();
   const fields = {};
   const consumed = [];
@@ -1967,10 +2215,11 @@ function parseBrief(text) {
     if (value !== undefined && value !== null) consumed.push([match.index, match.index + match[0].length]);
   };
 
-  // Budget: "s$3,500", "3500/mo", "budget 3500", "under 4k".
-  take(/(?:s\$|sgd|\$)\s?([\d,]+(?:\.\d+)?)\s?k?\b|\b(?:budget|under|up to|max(?:imum)?)\s+(?:s\$|sgd|\$)?\s?([\d,]+(?:\.\d+)?)\s?k?\b/,
+  // Budget: "s$3,500", "3500/mo", "budget 3500", "under 4k", and the spoken
+  // forms that carry no symbol at all — "3500 dollars", "3500 a month".
+  take(/(?:s\$|sgd|\$)\s?([\d,]+(?:\.\d+)?)\s?k?\b|\b([\d,]+(?:\.\d+)?)\s?k?\s*(?:dollars?|bucks?|(?:a|per)\s+month|monthly|\/mo)\b|\b(?:budget|under|up to|max(?:imum)?)\s+(?:s\$|sgd|\$)?\s?([\d,]+(?:\.\d+)?)\s?k?\b/,
     m => {
-      const raw = m[1] || m[2];
+      const raw = m[1] || m[2] || m[3];
       if (!raw) return null;
       let amount = parseFloat(raw.replace(/,/g, ''));
       if (/k\b/.test(m[0]) && amount < 100) amount *= 1000;
@@ -2007,15 +2256,40 @@ function parseBrief(text) {
       return true;
     });
 
-  // Workplace: the text after "near"/"close to"/"to work at", trimmed at a comma.
+  // District: "district 15", "districts 15 and 16", "d9", "in district 9 or 10".
+  // Joined with commas because that is what the recommendations endpoint parses,
+  // and bounded to Singapore's 28 postal districts so a misheard number is
+  // dropped rather than sent as a filter that can match nothing.
+  take(/\bdistricts?\s+(\d{1,2}(?:\s*(?:,|and|or|&|\/)\s*\d{1,2})*)\b|\bd(\d{1,2}(?:\s*(?:,|and|or|&|\/)\s*\d{1,2})*)\b/,
+    m => {
+      const numbers = (m[1] || m[2] || '').match(/\d{1,2}/g) || [];
+      const kept = [...new Set(numbers.map(Number).filter(n => n >= 1 && n <= 28))];
+      if (!kept.length) return null;
+      fields.district = kept.join(',');
+      return true;
+    });
+
+  // Workplace: the text after "near"/"close to"/"to work at". A typed brief ends
+  // that phrase with a comma, but a spoken one arrives without punctuation, so
+  // the name runs straight on into whatever was said next. Three cuts end it: a
+  // bounded quantity, a measured quantity, and a word that plainly starts a new
+  // clause. Only the name itself is marked consumed, so the words cut away are
+  // still reported back as unread rather than buried inside a workplace.
   const place = source.match(/\b(?:near|close to|next to|beside|around|work(?:ing)?\s+(?:at|near)|commute to)\s+([^,.;]+)/i);
   if (place) {
-    const name = place[1].trim().replace(/\s+(?:within|in|under)\s+\d.*$/i, '').trim();
+    const captureStart = place.index + place[0].length - place[1].length;
+    const name = place[1]
+      .replace(/\s+\b(?:within|in|under|below)\s+\d.*$/i, '')
+      // A number carrying a unit belongs to another field. A bare number does
+      // not — "Block 71" is a workplace — so it is left in place.
+      .replace(/\s+\d[\d,.]*\s*(?:k\b|min(?:ute)?s?\b|sq\s?ft\b|sqft\b|sf\b|square\s+feet\b|bed(?:room)?s?\b|br\b|dollars?\b).*$/i, '')
+      .replace(/\s+\b(?:with|and|plus|also|but|that|which|please|for)\b.*$/i, '')
+      .trim();
     // Reject a match that is only a number/unit, which means "near" referred to
     // a distance rather than a place.
     if (name && !/^\d/.test(name) && name.length <= 60) {
       fields.workplace = name;
-      consumed.push([place.index, place.index + place[0].length]);
+      consumed.push([place.index, captureStart + name.length]);
     }
   }
 
@@ -2043,6 +2317,7 @@ const BRIEF_LABELS = {
   bedrooms: 'Bedrooms',
   workplace: 'Workplace',
   maximum_commute_minutes: 'Max commute',
+  district: 'District',
 };
 const BRIEF_UNITS = {
   monthly_budget: v => money(v),
@@ -2050,9 +2325,9 @@ const BRIEF_UNITS = {
   bedrooms: v => `${v} br`,
   workplace: v => String(v),
   maximum_commute_minutes: v => `${v} min`,
+  district: v => `D${v}`,
 };
 
-const briefInput = document.querySelector('#brief-input');
 const briefChips = document.querySelector('#brief-chips');
 let briefFields = {};
 
@@ -2066,6 +2341,7 @@ function applyBriefToForm(fields) {
 function renderBriefChips(unread) {
   const entries = Object.entries(briefFields);
   if (!entries.length && !unread) { briefChips.innerHTML = ''; return; }
+  briefStrip.hidden = false;
 
   const chips = entries.map(([key, value]) =>
     `<span class="brief-chip">${escapeHtml(BRIEF_LABELS[key] || key)}
@@ -2087,37 +2363,410 @@ function renderBriefChips(unread) {
     }));
 }
 
-function readBrief() {
-  const { fields, unread } = parseBrief(briefInput.value);
+/* One reading path, whatever produced the words. */
+function readBrief(text) {
+  const { fields, unread } = parseBrief(text);
   briefFields = fields;
   applyBriefToForm(fields);
   renderBriefChips(unread);
   const count = Object.keys(fields).length;
   statusLine.textContent = count
     ? `Read ${count} field${count > 1 ? 's' : ''} from your brief. Check the chips, correct anything, then Acquire.`
-    : 'Nothing recognised in that brief. Use the fields below, or try “S$3,500, 600 sqft, 2 bed near SGInnovate, 20 min”.';
+    : 'Nothing in that brief matched a search field. Use the fields below, or try “S$3,500, 600 sqft, 2 bed near SGInnovate, 20 min”.';
 }
 
-document.querySelector('#brief-read').addEventListener('click', readBrief);
-briefInput.addEventListener('keydown', event => {
-  if (event.key === 'Enter') { event.preventDefault(); readBrief(); }
-});
-document.querySelector('#mic-button').addEventListener('click', () => {
-  statusLine.textContent = 'Voice input is not connected yet. Type the brief above, or use the fields below.';
-});
+/* ---------- the spoken brief ----------
+   Speech is the way in. The browser's own SpeechRecognition does the listening,
+   so there is no key, no upload of our own and no third-party SDK, and the words
+   it returns go through exactly the same parser the request contract already
+   used. Two things are never faked: a browser with no speech engine gets a
+   control that says it cannot listen instead of one that looks live, and a
+   transcript is always shown verbatim next to the chips drawn from it, so a
+   misheard word is visible rather than silently searched for. */
+const SpeechRecognitionApi = window.SpeechRecognition || window.webkitSpeechRecognition;
+const micButton = document.querySelector('#mic-button');
+const micLabel = document.querySelector('#mic-label');
+const heardEl = document.querySelector('#brief-heard');
+let recognition = null;
+let listening = false;
+
+// The engine runs inside the browser, but which service transcribes the audio is
+// the browser's business and not ours to claim, so the note names only what we
+// actually know.
+const HEARD_SOURCE = '<span class="brief-source">Heard by your browser\u2019s speech recognition</span>';
+
+const briefStrip = document.querySelector('#brief');
+/* Anything the microphone reports opens the strip; nothing to report leaves the
+   scene the extra height. */
+function showHeard(html) {
+  heardEl.innerHTML = html;
+  briefStrip.hidden = false;
+}
+
+function setListening(on) {
+  listening = on;
+  micButton.classList.toggle('listening', on);
+  micButton.setAttribute('aria-pressed', String(on));
+  micLabel.textContent = on ? 'Listening — tap to stop' : 'Speak your brief';
+}
+
+/* A browser with no speech engine must not be handed a microphone. */
+if (!SpeechRecognitionApi) {
+  micButton.setAttribute('aria-disabled', 'true');
+  micButton.title = 'This browser has no speech recognition, so nothing could be heard. Use the fields below.';
+  micLabel.textContent = 'Voice unavailable here';
+  showHeard(`<span class="failed">This browser has no speech recognition, so the microphone cannot
+    listen. Use the fields below — they drive the same search.</span>`);
+  micButton.addEventListener('click', () => {
+    statusLine.textContent =
+      'This browser has no speech recognition. Use the fields below, or open the page in Chrome, Edge or Safari.';
+  });
+} else {
+  micButton.addEventListener('click', () => (listening ? recognition.stop() : startListening()));
+}
+
+// What actually went wrong, in the words of the thing that failed.
+const SPEECH_ERRORS = {
+  'not-allowed': 'Microphone access was refused, so nothing was heard. Allow the microphone, or use the fields below.',
+  'service-not-allowed': 'The browser blocked its speech service, so nothing was heard. Use the fields below.',
+  'audio-capture': 'No microphone was found, so nothing was heard. Use the fields below.',
+  'network': 'The browser could not reach its speech service, so nothing was heard. Use the fields below.',
+  'no-speech': 'No speech was heard. Press the microphone and speak, or use the fields below.',
+};
+
+function startListening() {
+  recognition = new SpeechRecognitionApi();
+  recognition.lang = 'en-SG';
+  recognition.interimResults = true;    // the words appear as they are recognised
+  recognition.continuous = true;        // a full brief has pauses in it
+  recognition.maxAlternatives = 1;
+
+  let finalText = '';
+  let failure = null;
+  let silenceTimer = null;
+  let stopping = false;
+
+  // Close the window only after a real gap, so "3500 a month … 600 square feet …
+  // any bedrooms" arrives as one command rather than three truncated ones.
+  const QUIET_MS = 3500;
+  const MAX_SESSION_MS = 45000;
+
+  const finish = () => {
+    if (stopping) return;
+    stopping = true;
+    clearTimeout(silenceTimer);
+    try { recognition.stop(); } catch { /* already stopping */ }
+  };
+  const restartQuietTimer = () => {
+    clearTimeout(silenceTimer);
+    silenceTimer = setTimeout(finish, QUIET_MS);
+  };
+  const sessionCap = setTimeout(finish, MAX_SESSION_MS);
+
+  recognition.onstart = () => {
+    setListening(true);
+    restartQuietTimer();
+    showHeard('<span class="hint">Listening… take your time, pauses are fine.</span>');
+    statusLine.textContent = 'Listening. Say budget, size, bedrooms, workplace, commute and district — pauses are fine, it waits for you to finish.';
+  };
+
+  recognition.onresult = event => {
+    let interim = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const result = event.results[i];
+      if (result.isFinal) finalText += result[0].transcript;
+      else interim += result[0].transcript;
+    }
+    const said = finalText || interim;
+    // Any speech at all — even a half word — keeps the window open.
+    restartQuietTimer();
+    const waiting = '<span class="hint"> still listening…</span>';
+    showHeard(`<span class="${finalText ? 'said' : 'interim'}">${escapeHtml(said.trim())}</span>${waiting}${HEARD_SOURCE}`);
+  };
+
+  recognition.onerror = event => {
+    if (event.error === 'aborted') return;      // the user stopped it on purpose
+    failure = SPEECH_ERRORS[event.error] || `Speech recognition failed (${event.error}). Use the fields below.`;
+  };
+
+  recognition.onend = () => {
+    clearTimeout(silenceTimer);
+    clearTimeout(sessionCap);
+    setListening(false);
+    const said = finalText.trim();
+    if (failure) {
+      showHeard(`<span class="failed">${escapeHtml(failure)}</span>`);
+      statusLine.textContent = failure;
+      return;
+    }
+    if (!said) {
+      showHeard(`<span class="failed">Nothing was heard. Press the microphone and speak, or use the fields below.</span>`);
+      statusLine.textContent = 'Nothing was heard, so no field was changed.';
+      return;
+    }
+    showHeard(`<span class="said">${escapeHtml(said)}</span>${HEARD_SOURCE}`);
+    handleUtterance(said);
+  };
+
+  try {
+    recognition.start();
+  } catch (error) {
+    setListening(false);
+    showHeard(`<span class="failed">The microphone could not be started (${escapeHtml(String(error.message || error))}).
+      Use the fields below.</span>`);
+  }
+}
+
+/* ---------- conversational voice agent ----------
+   The browser hears; Nosana interprets. A search needs four fields — budget,
+   minimum size, bedrooms and maximum commute — so when a spoken brief is short
+   of any of them the agent asks for the missing one and listens again, instead
+   of guessing a default or searching on a half-brief. District is optional and
+   applied as a filter when spoken.
+
+   Nothing the model returns is trusted on sight: values are range-checked, keys
+   we do not know are dropped, and the collected fields stay visible as editable
+   chips so the search that runs is the one the user can see. */
+
+const REQUIRED_SLOTS = ['monthly_budget', 'minimum_sqft', 'bedrooms', 'maximum_commute_minutes'];
+const SLOT_QUESTIONS = {
+  monthly_budget: 'What is your monthly budget?',
+  minimum_sqft: 'What is the minimum size in square feet?',
+  bedrooms: 'How many bedrooms?',
+  maximum_commute_minutes: 'What is the longest commute you will accept, in minutes?',
+};
+// Spoken ways of declining to constrain a field. Stored as an empty value,
+// which is exactly what the form submits for "Any".
+// Speech engines emit both ' and the typographic ’, and people say both
+// "don't matter" and "doesn't matter", so all four forms have to match.
+const NO_PREFERENCE = /\b(any|anything|no preference|(?:does\s?n[o']?|do\s?n[o']?|doesn['’]?t|don['’]?t|do not|does not)\s*t?\s*(?:matter|mind)|whatever|either way|either|no idea|not fussed|unimportant|flexible)\b/i;
+const OPTIONAL_WHEN_UNSET = new Set(['bedrooms', 'district', 'workplace']);
+const FIELD_WORDS = {
+  bedrooms: /bed(?:room)?s?/,
+  district: /district/,
+};
+
+/* Fields the speaker explicitly declined to constrain, e.g. "bedrooms don't
+   matter". Only fires when a no-preference phrase sits next to that field's own
+   word, so "any time" near a commute cannot blank the bedrooms. */
+function declinedFields(transcript) {
+  const text = String(transcript || '').toLowerCase();
+  const declined = {};
+  for (const [key, word] of Object.entries(FIELD_WORDS)) {
+    const near = new RegExp(
+      `(?:${NO_PREFERENCE.source})[^.,;]{0,24}${word.source}|${word.source}[^.,;]{0,24}(?:${NO_PREFERENCE.source})`,
+      'i');
+    if (near.test(text)) declined[key] = '';
+  }
+  return declined;
+}
+
+const SLOT_RULES = {
+  monthly_budget: v => (Number.isFinite(+v) && +v >= 200 ? Math.round(+v) : null),
+  minimum_sqft: v => (Number.isFinite(+v) && +v >= 50 ? Math.round(+v) : null),
+  bedrooms: v => (NO_PREFERENCE.test(String(v)) ? ''
+    : (Number.isFinite(+v) && +v >= 1 && +v <= 4 ? Math.round(+v) : null)),
+  maximum_commute_minutes: v => (Number.isFinite(+v) && +v >= 5 && +v <= 180 ? Math.round(+v) : null),
+  workplace: v => (typeof v === 'string' && v.trim() && v.trim().length <= 60 ? v.trim() : null),
+  district: v => {
+    const n = parseInt(String(v).replace(/\D/g, ''), 10);
+    return Number.isFinite(n) && n >= 1 && n <= 28 ? String(n).padStart(2, '0') : null;
+  },
+};
+
+const AMENITY_WORDS = {
+  schools: 'schools', school: 'schools', education: 'schools',
+  transit: 'transit', bus: 'transit', 'bus stops': 'transit',
+  mrt: 'mrt', train: 'mrt', subway: 'mrt', station: 'mrt',
+  shops: 'shops', shop: 'shops', grocery: 'shops', supermarket: 'shops', groceries: 'shops',
+  food: 'food', restaurants: 'food', restaurant: 'food', eat: 'food', dining: 'food',
+};
+
+const NOSANA_PROMPT =
+  'You turn a renter\'s sentence into JSON for a property app. Reply with ONLY a JSON object.\n' +
+  'Keys, all optional — include a key ONLY if the user actually stated it:\n' +
+  '  monthly_budget (number, SGD per month)\n' +
+  '  minimum_sqft (number)\n' +
+  '  bedrooms (integer 1-4, or the string "any" when the user says bedrooms do not matter)\n' +
+  '  maximum_commute_minutes (integer)\n' +
+  '  workplace (string)\n' +
+  '  district (integer 1-28, Singapore postal district)\n' +
+  '  intent ("search" to find properties, or "show_amenity" to display something near the current property)\n' +
+  '  amenity (one of: schools, transit, mrt, shops, food) when intent is show_amenity\n' +
+  'Never invent a value the user did not say. No prose, no markdown.';
+
+let voiceSlots = {};
+let nosanaConfig = { configured: false };
+let awaitingSlot = null;
+
+function say(sentence) {
+  if (!('speechSynthesis' in window)) return;
+  const utterance = new SpeechSynthesisUtterance(sentence);
+  utterance.lang = 'en-SG';
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(utterance);
+}
+
+function missingSlots() {
+  return REQUIRED_SLOTS.filter(key => voiceSlots[key] === undefined);
+}
+
+/* Read the model's reply defensively: extract the JSON object, keep only keys we
+   know, and only values that pass their own range rule. */
+function amenityFromWords(transcript) {
+  const text = String(transcript || '').toLowerCase();
+  const nearby = /\b(here|this (?:property|building|place)|nearby|near me|around|close by)\b/.test(text);
+  if (!nearby) return null;
+  for (const [word, key] of Object.entries(AMENITY_WORDS)) {
+    // Tolerate a spoken plural: "supermarkets" is the same request as "supermarket".
+    if (new RegExp(`\\b${word}s?\\b`).test(text)) return key;
+  }
+  return null;
+}
+
+function readModelReply(content) {
+  const match = String(content || '').match(/\{[\s\S]*\}/);
+  if (!match) return null;
+  let parsed;
+  try { parsed = JSON.parse(match[0]); } catch { return null; }
+  if (!parsed || typeof parsed !== 'object') return null;
+
+  const fields = {};
+  for (const [key, rule] of Object.entries(SLOT_RULES)) {
+    if (!(key in parsed)) continue;
+    const value = rule(parsed[key]);
+    if (value !== null) fields[key] = value;
+  }
+  const amenity = AMENITY_WORDS[String(parsed.amenity || '').toLowerCase()] || null;
+  const intent = parsed.intent === 'show_amenity' && amenity ? 'show_amenity' : 'search';
+  return { fields, intent, amenity };
+}
+
+async function interpret(transcript) {
+  const response = await fetch(nosanaConfig.endpoint + nosanaConfig.chat_path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      model: nosanaConfig.model, stream: false, temperature: 0,
+      messages: [
+        { role: 'system', content: NOSANA_PROMPT },
+        { role: 'user', content: transcript },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  const payload = await response.json();
+  const read = readModelReply(payload?.choices?.[0]?.message?.content);
+  if (!read) throw new Error('reply was not usable JSON');
+  return { ...read, model: payload.model || nosanaConfig.model };
+}
+
+/* A spoken amenity command acts on the property already selected, because
+   "around this property" has no meaning without one. */
+function runAmenityCommand(amenity) {
+  if (state.tracked === null) {
+    const sentence = 'Select a property first, then ask what is around it.';
+    statusLine.textContent = sentence;
+    say(sentence);
+    return;
+  }
+  const layer = (typeof AMENITY_LAYERS !== 'undefined' ? AMENITY_LAYERS : []).find(l => l.key === amenity);
+  const button = document.querySelector(`[data-layer="${amenity}"]`);
+  if (button && !button.disabled) {
+    if (button.getAttribute('aria-pressed') !== 'true') button.click();
+  } else if (!layer) {
+    statusLine.textContent = `There is no ${amenity} layer in this build.`;
+    return;
+  }
+  const property = state.candidates[state.tracked];
+  const sentence = button && button.disabled
+    ? `No ${amenity} were sourced with coordinates for ${property.building}, so there is nothing to show.`
+    : `Showing ${amenity} around ${property.building}. These are sourced positions, not routes.`;
+  statusLine.textContent = sentence;
+  say(sentence);
+}
+
+function askForSlot(key) {
+  awaitingSlot = key;
+  const question = SLOT_QUESTIONS[key];
+  statusLine.textContent = `${question} Press the microphone and answer, or fill the field below.`;
+  say(question);
+}
+
+function applySlotsToForm() {
+  for (const [key, value] of Object.entries(voiceSlots)) {
+    const element = form.elements[key];
+    if (element) element.value = value;
+  }
+  briefFields = { ...voiceSlots };
+  if (typeof renderBriefChips === 'function') renderBriefChips('');
+}
+
+async function handleUtterance(transcript) {
+  if (!nosanaConfig.configured) {
+    readBrief(transcript);
+    statusLine.textContent = 'Voice interpretation is not configured, so the brief was read by the built-in parser. Check the chips before Acquire.';
+    return;
+  }
+
+  statusLine.textContent = 'Interpreting on Nosana…';
+  const started = performance.now();
+  let read;
+  try {
+    read = await interpret(transcript);
+  } catch (error) {
+    // Nosana is down: fall back to the deterministic parser and say which ran.
+    readBrief(transcript);
+    statusLine.textContent = `Nosana unavailable (${error.message}); read with the built-in parser instead. Check the chips before Acquire.`;
+    return;
+  }
+  const elapsed = Math.round(performance.now() - started);
+
+  // The model tags explicit commands; the word match catches the rest.
+  const amenity = read.intent === 'show_amenity'
+    ? read.amenity
+    : (Object.keys(read.fields).length ? null : amenityFromWords(transcript));
+  if (amenity) { runAmenityCommand(amenity); return; }
+
+  // An answer to a direct question only counts if it filled that field.
+  const answered = awaitingSlot;
+  // "any" declines to constrain the field, which is an answer, not a gap —
+  // whether said up front or in reply to the question.
+  const declined = declinedFields(transcript);
+  for (const key of Object.keys(declined)) {
+    if (read.fields[key] === undefined) read.fields[key] = '';
+  }
+  if (answered && OPTIONAL_WHEN_UNSET.has(answered) && NO_PREFERENCE.test(transcript)
+      && read.fields[answered] === undefined) {
+    read.fields[answered] = '';
+  }
+  voiceSlots = { ...voiceSlots, ...read.fields };
+  applySlotsToForm();
+
+  if (answered && voiceSlots[answered] === undefined) {
+    statusLine.textContent = `I did not catch a ${BRIEF_LABELS[answered] || answered} in that. ${SLOT_QUESTIONS[answered]}`;
+    say(`Sorry, I did not catch that. ${SLOT_QUESTIONS[answered]}`);
+    return;
+  }
+  awaitingSlot = null;
+
+  const missing = missingSlots();
+  const heard = Object.keys(read.fields).length;
+  if (missing.length) {
+    statusLine.textContent =
+      `Nosana read ${heard} field${heard === 1 ? '' : 's'} in ${elapsed} ms. Still needed: ` +
+      missing.map(k => (BRIEF_LABELS[k] || k).toLowerCase()).join(', ') + '.';
+    askForSlot(missing[0]);
+    return;
+  }
+
+  const districtNote = voiceSlots.district ? `, district ${voiceSlots.district}` : '';
+  statusLine.textContent = `All four fields collected in ${elapsed} ms${districtNote}. Searching…`;
+  say('Got everything. Searching now.');
+  search();
+}
 
 /* ---------- flight controls ---------- */
-document.querySelector('#ctl-fit').addEventListener('click', () => fitContacts());
-document.querySelector('#ctl-tilt').addEventListener('click', () => {
-  if (!viewer) return;
-  const pitched = Cesium.Math.toDegrees(camera().pitch) > -55;
-  fitContacts(pitched ? -88 : -32);
-});
-document.querySelector('#ctl-north').addEventListener('click', () => {
-  fitContacts(Cesium.Math.toDegrees(camera().pitch), 0);
-});
-document.querySelector('#ctl-top').addEventListener('click', () => fitContacts(-90));
-document.querySelector('#ctl-orbit').addEventListener('click', () => setOrbit(!orbiting));
 
 window.addEventListener('resize', () => { if (viewer) { viewer.resize(); redraw(); } });
 
@@ -2157,6 +2806,7 @@ async function health() {
 health();
 
 /* ---------- boot ---------- */
+renderContacts();
 renderDossier();
 renderPlotNote();
 renderLayerToggles();
@@ -2166,8 +2816,12 @@ buildScene().then(() => {
   if (viewer) wirePicking();
   // Shareable searches: prefill the console from URL query parameters.
   const initial = new URLSearchParams(location.search);
+  let shared = false;
   for (const element of form.elements) {
-    if (element.name && initial.has(element.name)) element.value = initial.get(element.name);
+    if (element.name && initial.has(element.name)) {
+      element.value = initial.get(element.name);
+      shared = true;
+    }
   }
   // Palette variant switch, for comparing the two console looks side by side.
 // Persisted per browser so a reviewer's choice survives a reload.
@@ -2179,17 +2833,28 @@ if (initial.has('palette')) {
   try { localStorage.setItem('rb-palette', palette); } catch { /* private window */ }
 }
 
-// QA-only: pre-fill and parse a brief so reviewers can capture the chip state.
-// Only ever reads the URL a reviewer typed; the app never sets this itself.
+// QA-only: parse a brief as though it had been spoken, so reviewers can capture
+// the chip state without a microphone. Only ever reads the URL a reviewer typed;
+// the app never sets this itself.
 const qaBrief = initial.get('brief');
-if (qaBrief) { briefInput.value = qaBrief; readBrief(); }
+if (qaBrief) {
+  showHeard(`<span class="said">${escapeHtml(qaBrief)}</span>
+    <span class="brief-source">Supplied for review, not heard</span>`);
+  readBrief(qaBrief);
+}
 
 // QA-only freeze hook so reviewers can capture each UI state; never set by the app itself.
   const frozen = initial.get('qa_state');
   if (frozen === 'loading') { statusLine.textContent = 'Searching historical signed-rent evidence…'; renderLoading(); }
   else if (frozen === 'empty') { renderEmpty(); }
   else if (frozen === 'error') { renderError('Simulated failure for QA evidence.'); }
-  else search();
+  // A link carrying search fields is a screen somebody asked for, so it still
+  // runs on arrival.
+  else if (shared) search();
+  // Otherwise nothing is screened: the session opens on the Marina Bay frame
+  // with an empty shortlist, and waits for the operator's own brief. Screening
+  // on load put four buildings and a camera flight in front of a question
+  // nobody had asked yet.
 });
 </script>
 </body>

@@ -223,3 +223,54 @@ def integrate_task(
 
     board, _ = _mutate(expected_revision, operation, path)
     return {"board_revision": board["revision"], "task_id": task_id, "status": "integrated"}
+
+
+def release_task(
+    task_id: str,
+    released_by_participant_id: str,
+    expected_revision: int,
+    reason: str = "",
+    path: Path | None = None,
+) -> dict[str, Any]:
+    """Return a stalled task to the ready pool and clear its claim.
+
+    Without this the coordinator has no way out of ``needs_human`` or
+    ``blocked``: ``claim_task`` insists on status ``ready`` with no claim, so a
+    task whose builder stepped away stays pinned to them forever and the only
+    remedy is hand-editing the board file the policy protects. Releasing is
+    deliberately narrow. A task someone is actively building is refused until
+    its lease expires, so this recovers abandoned work rather than seizing live
+    work. The prior ``latest_result`` is preserved because it usually carries
+    the handoff note explaining why the task stalled.
+    """
+
+    def operation(board: dict[str, Any]) -> dict[str, Any]:
+        _participant(board, released_by_participant_id)
+        task = _task(board, task_id)
+        claim = task.get("claim") or {}
+        status = task.get("status")
+        if status in {"ready", "backlog", "integrated"}:
+            raise BoardError(f"Task {task_id} is not held by anyone (status {status})")
+        if status not in {"needs_human", "blocked"}:
+            expires = claim.get("lease_expires_at")
+            if expires and _now() < datetime.fromisoformat(expires):
+                raise BoardError(
+                    f"Task {task_id} is actively claimed until {expires}; its builder must stop first"
+                )
+        holder_id = claim.get("participant_id")
+        if holder_id:
+            holder = _participant(board, holder_id)
+            if holder.get("active_task_id") == task_id:
+                holder["active_task_id"] = None
+                holder["status"] = "online"
+        task["claim"] = None
+        task["status"] = "ready"
+        task["owner_participant_id"] = None
+        task["builder_participant_id"] = None
+        task["handoff_count"] = int(task.get("handoff_count", 0)) + 1
+        task["updated_at"] = _iso()
+        _event(board, "task_released", released_by_participant_id, task_id)
+        return {"released_from": status, "previous_holder": holder_id, "reason": reason}
+
+    board, detail = _mutate(expected_revision, operation, path)
+    return {"board_revision": board["revision"], "task_id": task_id, "status": "ready", **detail}
