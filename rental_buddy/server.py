@@ -6,10 +6,12 @@ import argparse
 import json
 import mimetypes
 import os
+import re
 import sqlite3
 import uuid
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from dataclasses import replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -125,7 +127,22 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                     maximum_commute_minutes=commute,
                     limit=int(query.get("limit", [4])[0]),
                 )
-                result = recommend(search)
+                # District is not a ranking input, so it is applied as a filter on
+                # the ranked result rather than changing how candidates are scored.
+                # A wider pull is requested first so filtering cannot silently
+                # return fewer than the caller asked for.
+                districts = _districts(query.get("district", [None])[0])
+                if districts:
+                    result = recommend(replace(search, limit=min(20, max(search.limit * 5, 20))))
+                    kept = [c for c in result["candidates"] if _district_of(c) in districts]
+                    result["candidates"] = kept[: search.limit]
+                    result["summary"]["district_filter"] = {
+                        "requested": sorted(districts),
+                        "matched": len(kept),
+                        "source": "district recorded on the packaged rent estimate",
+                    }
+                else:
+                    result = recommend(search)
                 preferences = parse_preferences({
                     key: query.get(key, [None])[0] for key in FILTERS_BY_KEY
                 })
@@ -315,6 +332,21 @@ def _attach_offline_amenities(result: dict) -> None:
         candidate["nearby"] = looked_up["nearby"]
         if (candidate.get("location") or {}).get("status") != "verified":
             candidate["location"] = looked_up["location"]
+
+
+def _districts(value: object) -> set[str]:
+    """Parse a district filter: "15", "D15", "15,16", "district 15"."""
+    found: set[str] = set()
+    for token in re.findall(r"\d{1,2}", str(value or "")):
+        number = int(token)
+        if 1 <= number <= 28:
+            found.add(f"{number:02d}")
+    return found
+
+
+def _district_of(candidate: dict) -> str:
+    raw = str(candidate.get("district") or "").strip()
+    return f"{int(raw):02d}" if raw.isdigit() else raw
 
 
 def _optional_int(value: object) -> int | None:

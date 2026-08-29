@@ -10,6 +10,7 @@ from __future__ import annotations
 import io
 import json
 import unittest
+from pathlib import Path
 import urllib.error
 from unittest import mock
 
@@ -338,3 +339,48 @@ class FactGuardTests(unittest.TestCase):
         command = voice.merge_with_rules(spoken, {"monthly_budget": 4200})
         self.assertEqual(command["rental_filters"]["monthly_budget"], 4200)
         self.assertEqual(command["field_sources"]["monthly_budget"], "nosana")
+
+
+class VoiceConversationContractTests(unittest.TestCase):
+    """The spoken flow must collect a full brief before searching, and never guess."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = (Path(__file__).resolve().parents[1] / "app" / "static" / "index.html").read_text(
+            encoding="utf-8"
+        )
+
+    def test_all_four_fields_are_required_before_a_search(self) -> None:
+        self.assertIn("const REQUIRED_SLOTS = ['monthly_budget', 'minimum_sqft', 'bedrooms', 'maximum_commute_minutes']", self.html)
+        self.assertIn("function missingSlots", self.html)
+        # A short brief asks rather than searching.
+        self.assertIn("if (missing.length) {", self.html)
+        self.assertIn("askForSlot(missing[0])", self.html)
+
+    def test_every_required_field_has_a_spoken_question(self) -> None:
+        for field in ("monthly_budget", "minimum_sqft", "bedrooms", "maximum_commute_minutes"):
+            self.assertIn(f"{field}: '", self.html.split("const SLOT_QUESTIONS")[1][:600])
+
+    def test_model_values_are_range_checked_before_use(self) -> None:
+        self.assertIn("const SLOT_RULES", self.html)
+        # Unknown keys are dropped rather than accepted.
+        self.assertIn("for (const [key, rule] of Object.entries(SLOT_RULES))", self.html)
+        self.assertIn("if (value !== null) fields[key] = value;", self.html)
+
+    def test_district_is_a_real_editable_field(self) -> None:
+        self.assertIn('name="district"', self.html)
+        self.assertIn("district: v => {", self.html)
+
+    def test_amenity_commands_need_a_selected_property(self) -> None:
+        self.assertIn("function runAmenityCommand", self.html)
+        self.assertIn("Select a property first, then ask what is around it.", self.html)
+        self.assertIn("sourced positions, not routes", self.html)
+
+    def test_amenity_intent_has_a_deterministic_fallback(self) -> None:
+        # The model misses phrasings like "what are the bus stops near here".
+        self.assertIn("function amenityFromWords", self.html)
+        self.assertIn("AMENITY_WORDS", self.html)
+
+    def test_nosana_failure_falls_back_to_the_typed_parser(self) -> None:
+        self.assertIn("Nosana unavailable (", self.html)
+        self.assertIn("read with the built-in parser instead", self.html)
