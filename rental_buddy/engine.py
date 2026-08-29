@@ -171,7 +171,38 @@ def recommend(search: RentalSearch, database: Path | None = None) -> dict[str, A
 
     winners = sorted(best_by_project.values(), key=lambda item: item[0], reverse=True)[: search.limit]
     candidates = [_candidate(search, score, row, metrics) for score, row, metrics in winners]
+    _attach_snapshot_locations(candidates)
     return _payload(search, candidates, database, len(best_by_project))
+
+
+def _attach_snapshot_locations(candidates: list[dict[str, Any]]) -> None:
+    """Attach coordinates from the packaged offline location snapshot.
+
+    The snapshot is a local database, so this keeps the engine offline. A project
+    the snapshot could not resolve is marked unresolved and stays off any map; if
+    the snapshot itself is absent, the location is left unset so it reads as never
+    checked rather than as a failed lookup.
+    """
+    from .adapters import local_locations
+
+    for candidate in candidates:
+        found = local_locations.lookup_project(candidate["normalized_building"])
+        if found["status"] == "verified":
+            candidate["location"] = {
+                "status": "verified",
+                "latitude": found["latitude"],
+                "longitude": found["longitude"],
+                "provider": found["provider"],
+                "source": found["source"],
+                "checked_at": found["checked_at"],
+            }
+        elif found.get("reason") not in {"snapshot_unavailable", "snapshot_unreadable"}:
+            candidate["location"] = {
+                "status": "unresolved",
+                "provider": found["provider"],
+                "reason": found["reason"],
+                "checked_at": found["checked_at"],
+            }
 
 
 def _candidate(

@@ -10,10 +10,11 @@ import unittest
 from unittest import mock
 
 import json
+import sqlite3
 import tempfile
 from pathlib import Path
 
-from rental_buddy.adapters import amenities, geocoding, lta_datamall, onemap, osrm, oxylabs
+from rental_buddy.adapters import amenities, geocoding, local_locations, lta_datamall, onemap, osrm, oxylabs
 from rental_buddy.adapters.enrich import enrich_candidate, enrich_result
 from rental_buddy.adapters.http import AdapterHTTPError
 from rental_buddy.adapters.routing import RouteRequest, route_is_within_limit
@@ -318,6 +319,125 @@ class EnrichPipelineTests(unittest.TestCase):
         self.assertEqual(result["summary"]["enrichment"]["nearby_verified"], 0)
         self.assertIn("verified by a real routing provider for 2 of 2", result["summary"]["commute_truth"])
         self.assertEqual(len(run_log["candidates"]), 2)
+
+
+def _snapshot(path: Path, rows: list[tuple]) -> Path:
+    database = path / "locations.db"
+    connection = sqlite3.connect(database)
+    connection.execute(
+        "CREATE TABLE project_location_groups ("
+        " normalized_project TEXT, project TEXT, source_street TEXT, district TEXT,"
+        " status TEXT, resolution_reason TEXT, address_count INTEGER,"
+        " centroid_latitude REAL, centroid_longitude REAL, provider TEXT,"
+        " checked_at TEXT, query TEXT)"
+    )
+    connection.executemany(
+        "INSERT INTO project_location_groups (normalized_project, source_street, status,"
+        " resolution_reason, address_count, centroid_latitude, centroid_longitude,"
+        " provider, checked_at) VALUES (?,?,?,?,?,?,?,?,?)",
+        rows,
+    )
+    connection.commit()
+    connection.close()
+    return database
+
+
+class LocalLocationsTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.root = Path(self.temporary.name)
+
+    def test_verified_project_returns_snapshot_centroid_and_vintage(self) -> None:
+        database = _snapshot(self.root, [
+            ("CHANGI GREEN", "UPPER CHANGI ROAD EAST", "verified", "exact_match", 6,
+             1.34458, 103.96354, "OneMap-derived bulk address snapshot (2020-06-10)", "2026-08-29T04:24:06Z"),
+        ])
+        result = local_locations.lookup_project("changi green", database)
+        self.assertEqual(result["status"], "verified")
+        self.assertAlmostEqual(result["latitude"], 1.34458)
+        self.assertAlmostEqual(result["longitude"], 103.96354)
+        self.assertIn("2020-06-10", result["provider"])
+        # The time the snapshot resolved it, not the time we read it back.
+        self.assertEqual(result["checked_at"], "2026-08-29T04:24:06Z")
+        self.assertEqual(result["payload"]["resolution_reason"], "exact_match")
+
+    def test_multi_street_project_uses_the_group_with_most_blocks(self) -> None:
+        database = _snapshot(self.root, [
+            ("SPLIT ESTATE", "STREET A", "verified", "match", 2, 1.30, 103.80, "onemap", "t"),
+            ("SPLIT ESTATE", "STREET B", "verified", "match", 9, 1.31, 103.81, "onemap", "t"),
+        ])
+        result = local_locations.lookup_project("SPLIT ESTATE", database)
+        self.assertAlmostEqual(result["latitude"], 1.31)
+        self.assertEqual(result["payload"]["source_street"], "STREET B")
+
+    def test_unresolved_project_keeps_the_snapshot_reason(self) -> None:
+        database = _snapshot(self.root, [
+            ("RESIDENTIAL APARTMENTS", None, "unresolved", "generic_project_name", 0,
+             None, None, "onemap_bulk", "t"),
+        ])
+        result = local_locations.lookup_project("RESIDENTIAL APARTMENTS", database)
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "generic_project_name")
+        self.assertNotIn("latitude", result)
+
+    def test_absent_project_and_absent_snapshot_are_distinguished(self) -> None:
+        database = _snapshot(self.root, [
+            ("SOMETHING ELSE", "STREET", "verified", "match", 1, 1.30, 103.80, "onemap", "t"),
+        ])
+        self.assertEqual(local_locations.lookup_project("NOT HERE", database)["reason"], "not_in_snapshot")
+        missing = local_locations.lookup_project("NOT HERE", self.root / "no-such.db")
+        self.assertEqual(missing["reason"], "snapshot_unavailable")
+        self.assertEqual(local_locations.lookup_project("", database)["reason"], "empty_project")
+
+    def test_snapshot_is_opened_read_only(self) -> None:
+        database = _snapshot(self.root, [
+            ("A PROJECT", "STREET", "verified", "match", 1, 1.30, 103.80, "onemap", "t"),
+        ])
+        before = database.read_bytes()
+        local_locations.lookup_project("A PROJECT", database)
+        self.assertEqual(database.read_bytes(), before)
+
+
+def _stub_nearby() -> mock.Mock:
+    return mock.Mock(return_value={
+        "status": "verified", "provider": "overpass_openstreetmap", "source": "test://overpass",
+        "checked_at": "t", "distance_semantics": "straight_line_only_not_commute",
+        "payload": {"bus_stops": [], "mrt_stations": [], "groceries": [], "schools": []},
+    })
+
+
+class SnapshotFirstEnrichTests(unittest.TestCase):
+    def test_snapshot_hit_skips_the_network_geocoder(self) -> None:
+        candidate = _candidate()
+        candidate["normalized_building"] = "TEST TOWERS"
+        geocode = mock.Mock()
+        locate = mock.Mock(return_value={
+            "status": "verified", "provider": "onemap_project_snapshot", "source": "snapshot",
+            "checked_at": "t", "latitude": 1.30, "longitude": 103.80, "payload": {},
+        })
+        enrich_candidate(candidate, None, 20, geocode=geocode, route=mock.Mock(),
+                         nearby=_stub_nearby(), sleep=lambda _: None, locate=locate)
+        locate.assert_called_once_with("TEST TOWERS")
+        geocode.assert_not_called()
+        self.assertEqual(candidate["location"]["status"], "verified")
+        self.assertEqual(candidate["location"]["provider"], "onemap_project_snapshot")
+
+    def test_snapshot_miss_falls_back_to_the_network_geocoder(self) -> None:
+        candidate = _candidate()
+        candidate["normalized_building"] = "TEST TOWERS"
+        locate = mock.Mock(return_value={
+            "status": "unresolved", "provider": "onemap_project_snapshot",
+            "reason": "not_in_snapshot", "checked_at": "t",
+        })
+        geocode = mock.Mock(return_value={
+            "status": "verified", "provider": "nominatim_openstreetmap", "source": "test://geo",
+            "checked_at": "t", "latitude": 1.31, "longitude": 103.81, "payload": {},
+        })
+        enrich_candidate(candidate, None, 20, geocode=geocode, route=mock.Mock(),
+                         nearby=_stub_nearby(), sleep=lambda _: None, locate=locate)
+        geocode.assert_called_once()
+        self.assertEqual(candidate["location"]["provider"], "nominatim_openstreetmap")
 
 
 if __name__ == "__main__":

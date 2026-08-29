@@ -18,6 +18,7 @@ from typing import Any, Callable
 from ..engine import RentalSearch, recommend
 from . import amenities as amenities_adapter
 from . import geocoding as geocoding_adapter
+from . import local_locations
 from . import lta_datamall
 from . import onemap as onemap_adapter
 from . import osrm as osrm_adapter
@@ -44,13 +45,19 @@ def enrich_candidate(
     route: Callable[[RouteRequest], dict[str, Any]] = _route_with_best_provider,
     nearby: Callable[[float, float], dict[str, Any]] = amenities_adapter.nearby_amenities,
     sleep: Callable[[float], None] = time.sleep,
+    locate: Callable[[str], dict[str, Any]] = local_locations.lookup_project,
 ) -> dict[str, Any]:
     """Enrich one candidate in place; returns a log entry describing what happened."""
     log: dict[str, Any] = {"candidate_id": candidate["candidate_id"], "building": candidate["building"]}
 
-    building_geocode = geocode(f"{candidate['building']}, Singapore")
-    log["building_geocode"] = building_geocode
-    sleep(_POLITE_DELAY_SECONDS)
+    # The packaged OneMap snapshot is authoritative and needs no network, so it
+    # answers first; the live geocoders only cover what it could not resolve.
+    building_geocode = locate(candidate.get("normalized_building") or candidate["building"])
+    log["snapshot_lookup"] = building_geocode
+    if building_geocode["status"] != "verified":
+        building_geocode = geocode(f"{candidate['building']}, Singapore")
+        log["building_geocode"] = building_geocode
+        sleep(_POLITE_DELAY_SECONDS)
 
     if building_geocode["status"] == "verified":
         candidate["location"] = {
