@@ -9,7 +9,11 @@ from __future__ import annotations
 import unittest
 from unittest import mock
 
-from rental_buddy.adapters import amenities, geocoding, onemap, osrm, oxylabs
+import json
+import tempfile
+from pathlib import Path
+
+from rental_buddy.adapters import amenities, geocoding, lta_datamall, onemap, osrm, oxylabs
 from rental_buddy.adapters.enrich import enrich_candidate, enrich_result
 from rental_buddy.adapters.http import AdapterHTTPError
 from rental_buddy.adapters.routing import RouteRequest, route_is_within_limit
@@ -145,6 +149,75 @@ class OxylabsTests(unittest.TestCase):
         self.assertEqual(result["reason"], "missing_credentials")
 
 
+class LtaDatamallTests(unittest.TestCase):
+    def _cache(self, directory: str) -> Path:
+        path = Path(directory) / "bus_stops.json"
+        path.write_text(json.dumps({
+            "provider": "lta_datamall",
+            "source": "https://datamall2.mytransport.sg/ltaodataservice/BusStops",
+            "dataset": "BusStops",
+            "fetched_at": "2026-08-29T04:00:00+00:00",
+            "count": 3,
+            "stops": [
+                {"code": "18011", "name": "Near Stop", "road": "Test Rd", "latitude": 1.3001, "longitude": 103.7801},
+                {"code": "18021", "name": "Mid Stop", "road": "Test Rd", "latitude": 1.3020, "longitude": 103.7820},
+                {"code": "99999", "name": "Far Stop", "road": "Other Rd", "latitude": 1.4000, "longitude": 103.9000},
+            ],
+        }), encoding="utf-8")
+        return path
+
+    def test_missing_credentials_everywhere(self) -> None:
+        with mock.patch.dict("os.environ", {}, clear=True), tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(lta_datamall.refresh_bus_stops(Path(tmp) / "c.json")["reason"], "missing_credentials")
+            self.assertEqual(lta_datamall.bus_stops_near(1.3, 103.78, cache_path=Path(tmp) / "c.json")["reason"],
+                             "missing_credentials")
+            self.assertEqual(lta_datamall.bus_arrivals("18011")["reason"], "missing_credentials")
+
+    def test_refresh_paginates_and_caches(self) -> None:
+        pages = [
+            {"value": [{"BusStopCode": "18011", "Description": "Near Stop", "RoadName": "Test Rd",
+                        "Latitude": 1.3001, "Longitude": 103.7801}] * 500},
+            {"value": [{"BusStopCode": "18021", "Description": "Mid Stop", "RoadName": "Test Rd",
+                        "Latitude": 1.3020, "Longitude": 103.7820}]},
+        ]
+        with mock.patch.dict("os.environ", {"LTA_DATAMALL_ACCOUNT_KEY": "key"}), \
+                mock.patch.object(lta_datamall, "get_json", side_effect=pages), \
+                tempfile.TemporaryDirectory() as tmp:
+            cache_path = Path(tmp) / "c.json"
+            result = lta_datamall.refresh_bus_stops(cache_path)
+            self.assertEqual(result["status"], "verified")
+            self.assertEqual(result["payload"]["count"], 501)
+            cache = json.loads(cache_path.read_text(encoding="utf-8"))
+            self.assertEqual(cache["count"], 501)
+            self.assertEqual(cache["stops"][0]["code"], "18011")
+
+    def test_near_uses_cache_sorted_and_labelled(self) -> None:
+        with mock.patch.dict("os.environ", {"LTA_DATAMALL_ACCOUNT_KEY": "key"}), \
+                tempfile.TemporaryDirectory() as tmp:
+            result = lta_datamall.bus_stops_near(1.30, 103.78, radius_m=500, cache_path=self._cache(tmp))
+            self.assertEqual(result["status"], "verified")
+            names = [stop["name"] for stop in result["payload"]["bus_stops"]]
+            self.assertEqual(names, ["Near Stop", "Mid Stop"])
+            self.assertEqual(result["distance_semantics"], "straight_line_only_not_commute")
+            self.assertEqual(result["dataset_fetched_at"], "2026-08-29T04:00:00+00:00")
+
+    def test_arrivals_parse(self) -> None:
+        canned = {"Services": [{"ServiceNo": "196", "NextBus": {"EstimatedArrival": "2026-08-29T12:34:56+08:00"}}]}
+        with mock.patch.dict("os.environ", {"LTA_DATAMALL_ACCOUNT_KEY": "key"}), \
+                mock.patch.object(lta_datamall, "get_json", return_value=canned):
+            result = lta_datamall.bus_arrivals("18011")
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["payload"]["services"][0]["service"], "196")
+
+    def test_network_failure_is_unresolved(self) -> None:
+        with mock.patch.dict("os.environ", {"LTA_DATAMALL_ACCOUNT_KEY": "key"}), \
+                mock.patch.object(lta_datamall, "get_json", side_effect=AdapterHTTPError("http_401")), \
+                tempfile.TemporaryDirectory() as tmp:
+            result = lta_datamall.refresh_bus_stops(Path(tmp) / "c.json")
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "http_401")
+
+
 class EnrichPipelineTests(unittest.TestCase):
     def test_verified_route_fills_commute_and_reason(self) -> None:
         candidate = _candidate()
@@ -181,6 +254,51 @@ class EnrichPipelineTests(unittest.TestCase):
         self.assertEqual(candidate["availability"]["status"], "not_checked")
         route.assert_not_called()
         nearby.assert_not_called()
+
+    def _nearby_verified(self) -> mock.Mock:
+        return mock.Mock(return_value={
+            "status": "verified", "provider": "overpass_openstreetmap", "source": "test://overpass",
+            "checked_at": "t", "distance_semantics": "straight_line_only_not_commute",
+            "payload": {"bus_stops": [{"name": "OSM Stop", "straight_line_distance_m": 200, "osm_id": "node/1"}],
+                        "mrt_stations": [], "groceries": [], "schools": []},
+        })
+
+    def test_lta_bus_stops_replace_osm_when_key_present(self) -> None:
+        candidate = _candidate()
+        lta_result = {
+            "status": "verified", "provider": "lta_datamall", "source": "test://datamall",
+            "checked_at": "t2", "dataset_fetched_at": "t1", "dataset_count": 2,
+            "distance_semantics": "straight_line_only_not_commute", "search_radius_m": 500,
+            "payload": {"bus_stops": [{"name": "Official Stop", "bus_stop_code": "18011",
+                                       "road": "Test Rd", "straight_line_distance_m": 150}]},
+        }
+        with mock.patch.dict("os.environ", {"LTA_DATAMALL_ACCOUNT_KEY": "key"}), \
+                mock.patch.object(lta_datamall, "bus_stops_near", return_value=lta_result):
+            enrich_candidate(candidate, None, None, geocode=_verified_geocode,
+                             route=mock.Mock(), nearby=self._nearby_verified(), sleep=lambda _: None)
+        self.assertEqual(candidate["nearby"]["bus_stops"][0]["name"], "Official Stop")
+        self.assertEqual(candidate["nearby"]["bus_stops_provider"], "lta_datamall")
+        self.assertEqual(candidate["nearby"]["provider"], "overpass_openstreetmap")
+
+    def test_lta_failure_keeps_osm_bus_stops(self) -> None:
+        candidate = _candidate()
+        with mock.patch.dict("os.environ", {"LTA_DATAMALL_ACCOUNT_KEY": "key"}), \
+                mock.patch.object(lta_datamall, "bus_stops_near",
+                                  return_value={"status": "unresolved", "provider": "lta_datamall",
+                                                "reason": "http_429", "checked_at": "t"}):
+            enrich_candidate(candidate, None, None, geocode=_verified_geocode,
+                             route=mock.Mock(), nearby=self._nearby_verified(), sleep=lambda _: None)
+        self.assertEqual(candidate["nearby"]["bus_stops"][0]["name"], "OSM Stop")
+        self.assertNotIn("bus_stops_provider", candidate["nearby"])
+
+    def test_no_key_means_no_lta_call(self) -> None:
+        candidate = _candidate()
+        with mock.patch.dict("os.environ", {}, clear=True), \
+                mock.patch.object(lta_datamall, "bus_stops_near") as near:
+            onemap._token_cache.clear()
+            enrich_candidate(candidate, None, None, geocode=_verified_geocode,
+                             route=mock.Mock(), nearby=self._nearby_verified(), sleep=lambda _: None)
+        near.assert_not_called()
 
     def test_enrich_result_summary_counts(self) -> None:
         result = {

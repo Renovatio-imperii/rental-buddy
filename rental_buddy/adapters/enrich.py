@@ -18,6 +18,7 @@ from typing import Any, Callable
 from ..engine import RentalSearch, recommend
 from . import amenities as amenities_adapter
 from . import geocoding as geocoding_adapter
+from . import lta_datamall
 from . import onemap as onemap_adapter
 from . import osrm as osrm_adapter
 from .routing import RouteRequest, route_is_within_limit
@@ -172,6 +173,31 @@ def _enrich_nearby(
         "checked_at": result["checked_at"],
         "distance_semantics": result["distance_semantics"],
         **result["payload"],
+    })
+    _overlay_authoritative_bus_stops(candidate, building_geocode, log)
+
+
+def _overlay_authoritative_bus_stops(
+    candidate: dict[str, Any],
+    building_geocode: dict[str, Any],
+    log: dict[str, Any],
+) -> None:
+    """Prefer LTA DataMall's official bus-stop registry over OpenStreetMap when a
+    key is configured. Failure leaves the OpenStreetMap result untouched."""
+    if not lta_datamall.account_key():
+        return
+    result = lta_datamall.bus_stops_near(
+        building_geocode["latitude"], building_geocode["longitude"]
+    )
+    log["lta_bus_stops"] = {key: result.get(key) for key in ("status", "reason", "checked_at")}
+    if result["status"] != "verified":
+        return
+    candidate["nearby"].update({
+        "bus_stops": result["payload"]["bus_stops"],
+        "bus_stops_provider": result["provider"],
+        "bus_stops_source": result["source"],
+        "bus_stops_dataset_fetched_at": result["dataset_fetched_at"],
+        "bus_stops_checked_at": result["checked_at"],
     })
 
 
