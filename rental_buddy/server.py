@@ -6,6 +6,7 @@ import argparse
 import json
 import mimetypes
 import os
+import sqlite3
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -101,6 +102,12 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                     key: query.get(key, [None])[0] for key in FILTERS_BY_KEY
                 })
                 if preferences:
+                    # Amenity filters need amenity evidence, so attach the packaged
+                    # snapshots before judging. A candidate the snapshot cannot
+                    # resolve keeps its unresolved state and is reported as
+                    # unevaluable rather than quietly failing the filter.
+                    if any(key in AMENITY_FILTER_KEYS for key in preferences):
+                        _attach_offline_amenities(result)
                     policy = str(query.get("unknown_policy", ["keep"])[0])
                     result = apply_filters(result, preferences, unknown_policy=policy)
                 self._send_json(result)
@@ -174,6 +181,35 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
 
     def log_message(self, format: str, *args: object) -> None:
         print(f"[{self.log_date_time_string()}] {format % args}")
+
+
+# Filters whose evidence lives in the amenity snapshots rather than the rent model.
+AMENITY_FILTER_KEYS = {"grocery_within_m", "mrt_within_m", "bus_within_m"}
+
+
+def _attach_offline_amenities(result: dict) -> None:
+    """Fill each candidate's nearby block from the packaged snapshots.
+
+    Live enrichment already present on a candidate is never overwritten, and a
+    project the address snapshot cannot resolve keeps an unresolved block so the
+    filters report it as unevaluable instead of failing it.
+    """
+    for candidate in result.get("candidates", []):
+        if (candidate.get("nearby") or {}).get("status") in {"verified", "unresolved"}:
+            continue
+        project = candidate.get("normalized_building") or candidate.get("building") or ""
+        try:
+            looked_up = amenities_for_project(project)
+        except (ValueError, sqlite3.Error, OSError) as exc:
+            candidate["nearby"] = {
+                "status": "unresolved",
+                "provider": "packaged_snapshots",
+                "reason": type(exc).__name__,
+            }
+            continue
+        candidate["nearby"] = looked_up["nearby"]
+        if (candidate.get("location") or {}).get("status") != "verified":
+            candidate["location"] = looked_up["location"]
 
 
 def _optional_int(value: object) -> int | None:

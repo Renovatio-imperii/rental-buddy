@@ -90,3 +90,28 @@ class ProjectLookupTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ServerAmenityAttachmentTests(unittest.TestCase):
+    """The recommendations endpoint must attach evidence before judging filters."""
+
+    def test_amenities_are_attached_only_where_missing(self) -> None:
+        from rental_buddy.server import _attach_offline_amenities
+
+        live = {"status": "verified", "provider": "overpass_openstreetmap", "groceries": []}
+        result = {"candidates": [
+            {"building": "RIVERSAILS", "normalized_building": "RIVERSAILS", "nearby": {"status": "not_enriched"}},
+            {"building": "ALREADY LIVE", "nearby": live},
+        ]}
+        _attach_offline_amenities(result)
+        self.assertEqual(result["candidates"][0]["nearby"]["provider"], "packaged_snapshots")
+        self.assertTrue(result["candidates"][0]["nearby"]["bus_stops"])
+        # A live enrichment result is never replaced by a snapshot.
+        self.assertIs(result["candidates"][1]["nearby"], live)
+
+    def test_unresolvable_project_stays_unresolved(self) -> None:
+        from rental_buddy.server import _attach_offline_amenities
+
+        result = {"candidates": [{"building": "NO SUCH BUILDING XYZ", "nearby": {"status": "not_enriched"}}]}
+        _attach_offline_amenities(result)
+        self.assertEqual(result["candidates"][0]["nearby"]["status"], "unresolved")
