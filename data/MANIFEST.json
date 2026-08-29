@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0",
+  "packaged_at": "2026-08-28T22:50:00+08:00",
+  "runtime_truth": "historical signed-rent underwriting, not live listing availability",
+  "files": [
+    {
+      "path": "data/runtime/rental_intelligence.db",
+      "size_bytes": 45965312,
+      "sha256": "a90885b0faf3d023584aebfc5ef49eeeba369ccfca770cca2a5c39a3e8c438f6",
+      "purpose": "Fast read-only runtime with 24,179 exact-size rent estimates across 2,393 projects.",
+      "latest_evidence_month": "2026-07"
+    },
+    {
+      "path": "data/runtime/building_profiles_seed.db",
+      "size_bytes": 5820416,
+      "sha256": "dcae95e8d060304049f1cfc858a7c3841e95a7c0547162753c7fe3ea17de1a62",
+      "purpose": "Seeded building registry; enrichment coverage is incomplete and missing fields are unresolved."
+    },
+    {
+      "path": "data/source/ura_rentals_history.db.gz",
+      "size_bytes": 18625691,
+      "sha256": "4970d70b979629f872abf65628e5ace94c7cf2801b1e4e1c3d5dbbdc76eb8fbd",
+      "purpose": "Compressed comprehensive historical rental evidence for audit and future rebuild work.",
+      "source_rows_before_compression": 494778
+    }
+  ]
+}

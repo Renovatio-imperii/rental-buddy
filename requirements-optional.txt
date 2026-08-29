@@ -1,0 +1,4 @@
+# The core app uses the Python standard library only.
+# Install this optional package only if the Neo4j sponsor adapter is selected.
+neo4j>=5.28,<7
+

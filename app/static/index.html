@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Rental Buddy</title>
+  <style>
+    :root { color-scheme: light; --ink:#16302a; --muted:#66736f; --cream:#f5f1e7; --card:#fffdf8; --green:#1f6b55; --line:#d9ddd7; --amber:#a45f09; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif; color:var(--ink); background:linear-gradient(145deg,#edf5ef,var(--cream) 55%,#f7e8d1); min-height:100vh; }
+    main { width:min(1120px,calc(100% - 32px)); margin:auto; padding:54px 0 80px; }
+    header { display:grid; grid-template-columns:1.4fr .8fr; gap:28px; align-items:end; margin-bottom:30px; }
+    .eyebrow { text-transform:uppercase; letter-spacing:.16em; font-size:.76rem; font-weight:800; color:var(--green); }
+    h1 { font-family:Georgia,serif; font-size:clamp(3rem,8vw,6.5rem); line-height:.88; margin:12px 0 18px; font-weight:500; }
+    .lead { font-size:1.1rem; max-width:680px; color:#3c514b; line-height:1.65; }
+    .truth { border-left:3px solid var(--green); padding:4px 0 4px 18px; color:var(--muted); line-height:1.55; }
+    form { background:rgba(255,253,248,.9); border:1px solid var(--line); border-radius:24px; padding:22px; box-shadow:0 16px 50px rgba(30,62,52,.08); display:grid; grid-template-columns:repeat(5,1fr) auto; gap:14px; align-items:end; }
+    label { display:grid; gap:7px; color:var(--muted); font-size:.78rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; }
+    input,select,button { width:100%; border-radius:12px; padding:13px 14px; font:inherit; }
+    input,select { border:1px solid #cdd5cf; background:white; color:var(--ink); }
+    button { border:0; background:var(--green); color:white; font-weight:800; cursor:pointer; min-height:47px; }
+    button:hover { background:#174f40; }
+    .status { min-height:30px; margin:24px 4px 8px; color:var(--muted); }
+    .grid { display:grid; grid-template-columns:repeat(2,1fr); gap:18px; }
+    article { background:var(--card); border:1px solid var(--line); border-radius:20px; padding:22px; box-shadow:0 10px 30px rgba(30,62,52,.06); }
+    .card-top { display:flex; justify-content:space-between; align-items:start; gap:16px; }
+    h2 { margin:0; font-family:Georgia,serif; font-size:1.7rem; font-weight:500; }
+    .score { background:#e2f1e9; color:var(--green); border-radius:999px; padding:7px 10px; font-size:.78rem; font-weight:800; white-space:nowrap; }
+    .facts { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:20px 0; }
+    .fact { border-top:1px solid var(--line); padding-top:12px; }
+    .fact strong { display:block; font-size:1.12rem; }
+    .fact span { color:var(--muted); font-size:.75rem; }
+    ul { padding-left:20px; color:#40544e; line-height:1.5; }
+    .pending { margin-top:16px; background:#fff4df; color:var(--amber); border-radius:12px; padding:12px; font-size:.85rem; }
+    .warning { color:var(--amber); font-size:.8rem; }
+    footer { margin-top:30px; color:var(--muted); font-size:.84rem; line-height:1.6; }
+    @media (max-width:900px) { header{grid-template-columns:1fr} form{grid-template-columns:repeat(2,1fr)} .grid{grid-template-columns:1fr} }
+    @media (max-width:560px) { main{width:min(100% - 20px,1120px);padding-top:28px} form{grid-template-columns:1fr} h1{font-size:3.4rem}.facts{grid-template-columns:1fr 1fr} }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <div class="eyebrow">Singapore rental intelligence</div>
+      <h1>Rental<br>Buddy</h1>
+      <p class="lead">Start with what you can spend and how much room you need. Rental Buddy finds building and unit profiles supported by signed rental history, then leaves clear spaces for live commute, amenity, and availability evidence.</p>
+    </div>
+    <p class="truth"><strong>Evidence first.</strong><br>Historical rent is not a live listing. A nearby bus stop is not a verified commute. Rental Buddy keeps those truths separate.</p>
+  </header>
+
+  <form id="search-form">
+    <label>Monthly budget<input name="monthly_budget" type="number" min="500" step="50" value="3500" required></label>
+    <label>Minimum sqft<input name="minimum_sqft" type="number" min="100" step="10" value="600" required></label>
+    <label>Bedrooms<select name="bedrooms"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+    <label>Workplace<input name="workplace" value="SGInnovate" placeholder="Office or address"></label>
+    <label>Max commute<input name="maximum_commute_minutes" type="number" min="5" step="5" value="20"></label>
+    <button type="submit">Find rentals</button>
+  </form>
+
+  <div class="status" id="status">Ready to search the packaged rental model.</div>
+  <section class="grid" id="results"></section>
+
+  <footer>Prototype evidence uses pre-existing historical signed-rent underwriting refreshed on 27 August 2026. Results are building/unit profiles, not guaranteed active listings. Live sponsor adapters must attach their own source and checked time.</footer>
+</main>
+<script>
+  const form = document.querySelector('#search-form');
+  const results = document.querySelector('#results');
+  const status = document.querySelector('#status');
+
+  function money(value) { return new Intl.NumberFormat('en-SG',{style:'currency',currency:'SGD',maximumFractionDigits:0}).format(value); }
+  function escapeHtml(value) { return String(value ?? '').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[c])); }
+  function card(candidate) {
+    const rent = candidate.rental_evidence;
+    const unit = candidate.unit_profile;
+    const reasons = candidate.reasons.map(reason => `<li>${escapeHtml(reason)}</li>`).join('');
+    const warnings = candidate.warnings.length ? `<p class="warning">Check: ${candidate.warnings.map(escapeHtml).join(', ')}</p>` : '';
+    return `<article>
+      <div class="card-top"><div><div class="eyebrow">District ${escapeHtml(candidate.district || '—')}</div><h2>${escapeHtml(candidate.building)}</h2></div><span class="score">${candidate.recommendation_score}/100</span></div>
+      <div class="facts">
+        <div class="fact"><strong>${money(rent.fair_rent_expected)}</strong><span>expected rent</span></div>
+        <div class="fact"><strong>${unit.size_sqft.toLocaleString()} sqft</strong><span>${escapeHtml(unit.bedrooms)} bedroom</span></div>
+        <div class="fact"><strong>S$${Number(rent.rent_psf_expected).toFixed(2)}</strong><span>rent PSF / month</span></div>
+        <div class="fact"><strong>${escapeHtml(rent.confidence_grade)}</strong><span>evidence confidence</span></div>
+        <div class="fact"><strong>${rent.evidence_count}</strong><span>signed-rent records</span></div>
+        <div class="fact"><strong>${escapeHtml(rent.latest_contract_month)}</strong><span>latest evidence</span></div>
+      </div>
+      <ul>${reasons}</ul>${warnings}
+      <div class="pending">Commute, nearby amenities, and live availability are awaiting sponsor-backed enrichment.</div>
+    </article>`;
+  }
+
+  async function search(event) {
+    if (event) event.preventDefault();
+    status.textContent = 'Searching historical signed-rent evidence…';
+    results.innerHTML = '';
+    const parameters = new URLSearchParams(new FormData(form));
+    parameters.set('limit','4');
+    try {
+      const response = await fetch(`/api/recommendations?${parameters}`);
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Search failed');
+      status.textContent = `${data.summary.matched_projects_before_limit} buildings fit the historical budget-and-size screen; showing the four strongest evidence profiles.`;
+      results.innerHTML = data.candidates.length ? data.candidates.map(card).join('') : '<article>No supported profiles matched. Try a different budget or size.</article>';
+    } catch (error) {
+      status.textContent = `Could not search: ${error.message}`;
+    }
+  }
+  form.addEventListener('submit', search);
+  search();
+</script>
+</body>
+</html>

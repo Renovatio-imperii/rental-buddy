@@ -1,0 +1,78 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rental-buddy.local/contracts/rental-buddy-result.schema.json",
+  "title": "Rental Buddy Result",
+  "type": "object",
+  "required": ["schema_version", "request", "summary", "candidates", "provenance"],
+  "properties": {
+    "schema_version": {"const": "rental-buddy-result-1.0"},
+    "request": {
+      "type": "object",
+      "required": ["monthly_budget", "minimum_sqft", "bedrooms", "workplace", "maximum_commute_minutes"],
+      "properties": {
+        "monthly_budget": {"type": "number", "exclusiveMinimum": 0},
+        "minimum_sqft": {"type": "number", "exclusiveMinimum": 0},
+        "bedrooms": {"type": ["integer", "null"], "minimum": 0},
+        "workplace": {"type": ["string", "null"]},
+        "maximum_commute_minutes": {"type": ["integer", "null"], "minimum": 1}
+      },
+      "additionalProperties": false
+    },
+    "summary": {"type": "object"},
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["candidate_id", "building", "unit_profile", "rental_evidence", "commute", "nearby", "availability", "reasons", "warnings"],
+        "properties": {
+          "candidate_id": {"type": "string"},
+          "building": {"type": "string"},
+          "normalized_building": {"type": "string"},
+          "district": {"type": ["string", "null"]},
+          "recommendation_score": {"type": "number", "minimum": 0, "maximum": 100},
+          "unit_profile": {"type": "object"},
+          "rental_evidence": {
+            "type": "object",
+            "required": ["fair_rent_low", "fair_rent_expected", "fair_rent_high", "rent_psf_expected", "confidence_score", "confidence_grade", "evidence_count", "latest_contract_month", "source_type"],
+            "properties": {
+              "fair_rent_low": {"type": "number"},
+              "fair_rent_expected": {"type": "number"},
+              "fair_rent_high": {"type": "number"},
+              "rent_psf_expected": {"type": "number"},
+              "sqft_per_1000_rent": {"type": "number"},
+              "budget_headroom": {"type": "number"},
+              "confidence_score": {"type": "integer"},
+              "confidence_grade": {"type": "string"},
+              "evidence_count": {"type": "integer"},
+              "direct_evidence_count": {"type": "integer"},
+              "latest_contract_month": {"type": ["string", "null"]},
+              "evidence_window_months": {"type": ["integer", "null"]},
+              "method": {"type": ["string", "null"]},
+              "source_type": {"const": "historical_signed_rent_underwriting"}
+            },
+            "additionalProperties": true
+          },
+          "commute": {"$ref": "#/$defs/enrichmentState"},
+          "nearby": {"type": "object"},
+          "availability": {"$ref": "#/$defs/enrichmentState"},
+          "reasons": {"type": "array", "items": {"type": "string"}},
+          "warnings": {"type": "array", "items": {"type": "string"}}
+        },
+        "additionalProperties": true
+      }
+    },
+    "provenance": {"type": "object"}
+  },
+  "$defs": {
+    "enrichmentState": {
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": {"type": "string"}
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": false
+}
+

@@ -1,0 +1,144 @@
+"""Zero-dependency Rental Buddy web app and shared JSON-board coordinator."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import mimetypes
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from .board import BoardError, claim_task, integrate_task, load_board, review_task, update_task
+from .config import DEFAULT_STATIC_DIR
+from .engine import RentalSearch, database_stats, recommend
+
+
+class RentalBuddyHandler(BaseHTTPRequestHandler):
+    server_version = "RentalBuddy/0.1"
+
+    def _send_json(self, payload: object, status: int = 200) -> None:
+        body = json.dumps(payload, indent=2, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_file(self, path: Path) -> None:
+        if not path.exists() or not path.is_file():
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        body = path.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", mimetypes.guess_type(path.name)[0] or "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _body(self) -> dict:
+        length = int(self.headers.get("Content-Length", "0"))
+        if length <= 0:
+            return {}
+        return json.loads(self.rfile.read(length).decode("utf-8"))
+
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        self._send_json({"ok": True})
+
+    def do_GET(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        try:
+            if parsed.path == "/":
+                self._send_file(DEFAULT_STATIC_DIR / "index.html")
+                return
+            if parsed.path == "/api/health":
+                self._send_json({"status": "ok", "rental_data": database_stats(), "board_revision": load_board()["revision"]})
+                return
+            if parsed.path == "/api/board":
+                self._send_json(load_board())
+                return
+            if parsed.path == "/api/recommendations":
+                query = parse_qs(parsed.query)
+                bedrooms = _optional_int(query.get("bedrooms", [None])[0])
+                commute = _optional_int(query.get("maximum_commute_minutes", [None])[0])
+                search = RentalSearch(
+                    monthly_budget=float(query.get("monthly_budget", [3500])[0]),
+                    minimum_sqft=float(query.get("minimum_sqft", [600])[0]),
+                    bedrooms=bedrooms,
+                    workplace=str(query.get("workplace", [""])[0]),
+                    maximum_commute_minutes=commute,
+                    limit=int(query.get("limit", [4])[0]),
+                )
+                self._send_json(recommend(search))
+                return
+            self.send_error(HTTPStatus.NOT_FOUND)
+        except (ValueError, BoardError, FileNotFoundError) as exc:
+            self._send_json({"error": str(exc)}, HTTPStatus.BAD_REQUEST)
+        except Exception as exc:  # Keep the hackathon service observable instead of silently failing.
+            self._send_json({"error": str(exc), "type": type(exc).__name__}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def do_POST(self) -> None:  # noqa: N802
+        parsed = urlparse(self.path)
+        try:
+            body = self._body()
+            if parsed.path == "/api/board/claim":
+                result = claim_task(
+                    body["task_id"], body["participant_id"], int(body["expected_revision"]),
+                    body.get("session_id"), body.get("machine_id"),
+                )
+            elif parsed.path == "/api/board/update":
+                result = update_task(
+                    body["task_id"], body["participant_id"], body["claim_id"],
+                    int(body["expected_revision"]), body["status"], body.get("summary", ""),
+                )
+            elif parsed.path == "/api/board/review":
+                result = review_task(
+                    body["task_id"], body["reviewer_participant_id"], int(body["expected_revision"]),
+                    body["decision"], body.get("summary", ""),
+                )
+            elif parsed.path == "/api/board/integrate":
+                result = integrate_task(
+                    body["task_id"], body["integrator_participant_id"], int(body["expected_revision"]),
+                    body["integration_commit"],
+                )
+            else:
+                self.send_error(HTTPStatus.NOT_FOUND)
+                return
+            self._send_json(result)
+        except (KeyError, TypeError, ValueError, BoardError) as exc:
+            self._send_json({"error": str(exc)}, HTTPStatus.CONFLICT)
+        except Exception as exc:
+            self._send_json({"error": str(exc), "type": type(exc).__name__}, HTTPStatus.INTERNAL_SERVER_ERROR)
+
+    def log_message(self, format: str, *args: object) -> None:
+        print(f"[{self.log_date_time_string()}] {format % args}")
+
+
+def _optional_int(value: object) -> int | None:
+    if value in {None, "", "any", "null"}:
+        return None
+    return int(value)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run Rental Buddy and the shared team board")
+    parser.add_argument("--host", default="0.0.0.0")
+    parser.add_argument("--port", type=int, default=8000)
+    args = parser.parse_args()
+    server = ThreadingHTTPServer((args.host, args.port), RentalBuddyHandler)
+    print(f"Rental Buddy listening on http://{args.host}:{args.port}")
+    print("Health: /api/health | Recommendations: /api/recommendations | Board: /api/board")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
