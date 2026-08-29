@@ -413,3 +413,144 @@ def _unread(source: str, filters: dict[str, Any], query: str | None, layers: lis
     )
     remainder = re.sub(r"[^a-z0-9\s]", " ", remainder)
     return " ".join(remainder.split())
+
+
+# --- Fact guard over a model proposal ----------------------------------------
+#
+# The Nosana node runs a language model, so it can read a spoken sentence more
+# flexibly than the rules above. It can also produce a number nobody said. This
+# guard is what makes the model safe to use: every field it proposes must be
+# traceable to words in the transcript, and anything else is dropped and
+# reported rather than shown to the renter as their own requirement.
+
+_GUARD_FIELDS = (
+    "monthly_budget",
+    "minimum_sqft",
+    "bedrooms",
+    "workplace",
+    "maximum_commute_minutes",
+)
+
+
+def verify_proposal(
+    transcript: str,
+    proposed: dict[str, Any],
+    database: Path | None = None,
+) -> dict[str, Any]:
+    """Keep only the parts of a model's proposal the transcript actually supports.
+
+    Returns the accepted fields, the rejections with reasons, and the layers and
+    building the proposal asked for. A rejection is not a failure to hide: it is
+    shown, because "the model tried to add something you did not say" is exactly
+    what the guard exists to catch.
+    """
+    source = str(transcript or "")
+    numeric = _spoken_numbers_to_digits(source)
+    spoken_numbers = {int(value.replace(",", "")) for value in re.findall(r"\d[\d,]*", numeric)}
+    lower = source.lower()
+
+    accepted: dict[str, Any] = {field: None for field in _GUARD_FIELDS}
+    rejected: list[dict[str, Any]] = []
+
+    for field in _GUARD_FIELDS:
+        value = (proposed or {}).get(field)
+        if value is None:
+            continue
+        if field == "workplace":
+            name = str(value).strip()
+            # Every word of a proposed place must appear in what was said.
+            words = [word for word in re.split(r"\W+", name.lower()) if word]
+            if words and all(word in lower for word in words):
+                accepted[field] = name
+            else:
+                rejected.append({"field": field, "value": value, "reason": "not_in_transcript"})
+            continue
+
+        number = _number(str(value)) if not isinstance(value, (int, float)) else int(value)
+        if number is None:
+            rejected.append({"field": field, "value": value, "reason": "not_a_number"})
+            continue
+        if number not in spoken_numbers:
+            # The single most important rule here: a number the renter never
+            # said cannot become part of their search.
+            rejected.append({"field": field, "value": value, "reason": "number_not_spoken"})
+            continue
+        if field == "monthly_budget" and number < 200:
+            rejected.append({"field": field, "value": value, "reason": "value_out_of_range"})
+        elif field == "minimum_sqft" and number < 50:
+            rejected.append({"field": field, "value": value, "reason": "value_out_of_range"})
+        elif field == "bedrooms" and not 1 <= number <= 4:
+            rejected.append({"field": field, "value": value, "reason": "value_out_of_range"})
+        elif field == "maximum_commute_minutes" and not 5 <= number <= 180:
+            rejected.append({"field": field, "value": value, "reason": "value_out_of_range"})
+        else:
+            accepted[field] = number
+
+    layers: list[str] = []
+    for layer in (proposed or {}).get("amenities") or []:
+        name = str(layer).strip().lower()
+        if name not in _AMENITY_WORDS:
+            rejected.append({"field": "amenities", "value": layer, "reason": "unknown_layer"})
+        elif not any(re.search(rf"\b{re.escape(word)}\b", lower) for word in _AMENITY_WORDS[name]):
+            rejected.append({"field": "amenities", "value": layer, "reason": "not_in_transcript"})
+        else:
+            layers.append(name)
+
+    matches: list[dict[str, Any]] = []
+    building = (proposed or {}).get("building")
+    if building:
+        name = str(building).strip()
+        words = [word for word in re.split(r"\W+", name.lower()) if word]
+        if not words or not all(word in lower for word in words):
+            rejected.append({"field": "building", "value": building, "reason": "not_in_transcript"})
+        else:
+            matches = resolve_building(name, database)
+            if not matches:
+                rejected.append({
+                    "field": "building", "value": building,
+                    "reason": "no_match_in_rental_database",
+                })
+
+    return {
+        "accepted": accepted,
+        "rejected": rejected,
+        "amenity_layers": layers,
+        "building_matches": matches,
+    }
+
+
+def merge_with_rules(transcript: str, proposal: dict[str, Any] | None,
+                     database: Path | None = None) -> dict[str, Any]:
+    """Combine a guarded model proposal with the deterministic parse.
+
+    The rules run regardless, so a model that is slow, unreachable, or wrong
+    never leaves the renter with nothing. Where the guard accepted a model field
+    it wins, because the model reads loose phrasing better; everywhere else the
+    rules stand. The result records which source supplied each field so the
+    console can show it and the sponsor evidence can be checked.
+    """
+    command = interpret(transcript, database=database)
+    guard = verify_proposal(transcript, proposal or {}, database)
+
+    sources: dict[str, str] = {}
+    for field in _GUARD_FIELDS:
+        if guard["accepted"].get(field) is not None:
+            command["rental_filters"][field] = guard["accepted"][field]
+            sources[field] = "nosana"
+        elif command["rental_filters"].get(field) is not None:
+            sources[field] = "rules"
+
+    if guard["amenity_layers"]:
+        command["amenity_layers"] = sorted(set(command["amenity_layers"]) | set(guard["amenity_layers"]))
+    if guard["building_matches"] and not command["building_matches"]:
+        command["building_matches"] = guard["building_matches"]
+        if "focus_building" not in command["intents"]:
+            command["intents"].append("focus_building")
+
+    if any(value is not None for value in command["rental_filters"].values()):
+        if "set_rental_brief" not in command["intents"]:
+            command["intents"].append("set_rental_brief")
+
+    command["field_sources"] = sources
+    command["model_rejections"] = guard["rejected"]
+    return command

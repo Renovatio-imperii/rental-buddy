@@ -1,0 +1,218 @@
+{
+  "captured_at": "2026-08-29T06:59:14.501454+00:00",
+  "provider": "nosana",
+  "endpoint": "https://56j8mz9p\u2026.node.k8s.prd.nos.ci",
+  "deployment_id": null,
+  "model": "gemma4:e2b",
+  "note": "Real requests to a Nosana GPU deployment running an OpenAI-compatible API. Speech-to-text is not performed here: this node serves a language model, and it is used to read a spoken sentence into search fields. Every field it proposed was checked against the transcript before use.",
+  "runs": [
+    {
+      "utterance": "My budget is thirty-five hundred dollars, I need at least six hundred square feet near SGInnovate, under twenty minutes",
+      "status": "verified",
+      "latency_ms": 3182,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 143,
+        "completion_tokens": 518,
+        "total_tokens": 661
+      },
+      "reasoning_chars": 1579,
+      "model_proposal": {
+        "monthly_budget": 3500,
+        "minimum_sqft": 600,
+        "bedrooms": null,
+        "workplace": "SGInnovate",
+        "maximum_commute_minutes": 20,
+        "building": null,
+        "amenities": []
+      },
+      "accepted_filters": {
+        "monthly_budget": 3500,
+        "minimum_sqft": 600,
+        "workplace": "SGInnovate",
+        "maximum_commute_minutes": 20
+      },
+      "building_matches": [],
+      "amenity_layers": [],
+      "model_rejections": [],
+      "field_sources": {
+        "monthly_budget": "nosana",
+        "minimum_sqft": "nosana",
+        "workplace": "nosana",
+        "maximum_commute_minutes": "nosana"
+      }
+    },
+    {
+      "utterance": "Two bedroom under four thousand a month near Raffles Place within twenty five minutes",
+      "status": "verified",
+      "latency_ms": 2981,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 133,
+        "completion_tokens": 490,
+        "total_tokens": 623
+      },
+      "reasoning_chars": 1480,
+      "model_proposal": {
+        "monthly_budget": 4000,
+        "minimum_sqft": null,
+        "bedrooms": 2,
+        "workplace": "Raffles Place",
+        "maximum_commute_minutes": 25,
+        "building": null,
+        "amenities": []
+      },
+      "accepted_filters": {
+        "monthly_budget": 4000,
+        "bedrooms": 2,
+        "workplace": "Raffles Place",
+        "maximum_commute_minutes": 25
+      },
+      "building_matches": [],
+      "amenity_layers": [],
+      "model_rejections": [],
+      "field_sources": {
+        "monthly_budget": "nosana",
+        "bedrooms": "nosana",
+        "workplace": "nosana",
+        "maximum_commute_minutes": "nosana"
+      }
+    },
+    {
+      "utterance": "Go to Marina One Residences and show groceries and gyms within one kilometre",
+      "status": "verified",
+      "latency_ms": 3240,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 131,
+        "completion_tokens": 574,
+        "total_tokens": 705
+      },
+      "reasoning_chars": 1949,
+      "model_proposal": {
+        "monthly_budget": null,
+        "minimum_sqft": null,
+        "bedrooms": null,
+        "workplace": null,
+        "maximum_commute_minutes": null,
+        "building": "Marina One Residences",
+        "amenities": [
+          "grocery",
+          "fitness"
+        ]
+      },
+      "accepted_filters": {},
+      "building_matches": [
+        "MARINA ONE RESIDENCES"
+      ],
+      "amenity_layers": [
+        "fitness",
+        "grocery"
+      ],
+      "model_rejections": [],
+      "field_sources": {}
+    },
+    {
+      "utterance": "Show me The Sail at Marina Bay and nearby MRT and restaurants",
+      "status": "verified",
+      "latency_ms": 2674,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 130,
+        "completion_tokens": 399,
+        "total_tokens": 529
+      },
+      "reasoning_chars": 1277,
+      "model_proposal": {
+        "monthly_budget": null,
+        "minimum_sqft": null,
+        "bedrooms": null,
+        "workplace": null,
+        "maximum_commute_minutes": null,
+        "building": "The Sail at Marina Bay",
+        "amenities": [
+          "transit",
+          "restaurant"
+        ]
+      },
+      "accepted_filters": {},
+      "building_matches": [
+        "THE SAIL @ MARINA BAY"
+      ],
+      "amenity_layers": [
+        "rail",
+        "restaurant"
+      ],
+      "model_rejections": [
+        {
+          "field": "amenities",
+          "value": "transit",
+          "reason": "not_in_transcript"
+        }
+      ],
+      "field_sources": {}
+    },
+    {
+      "utterance": "I can go as high as 4200 for the right place",
+      "status": "verified",
+      "latency_ms": 2419,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 133,
+        "completion_tokens": 315,
+        "total_tokens": 448
+      },
+      "reasoning_chars": 929,
+      "model_proposal": {
+        "monthly_budget": 4200,
+        "minimum_sqft": null,
+        "bedrooms": null,
+        "workplace": null,
+        "maximum_commute_minutes": null,
+        "building": null,
+        "amenities": []
+      },
+      "accepted_filters": {
+        "monthly_budget": 4200
+      },
+      "building_matches": [],
+      "amenity_layers": [],
+      "model_rejections": [],
+      "field_sources": {
+        "monthly_budget": "nosana"
+      }
+    }
+  ],
+  "guard_demonstration": {
+    "synthetic": true,
+    "note": "Not a model output. Shows what the guard does with invented values.",
+    "proposal": {
+      "monthly_budget": 9000,
+      "workplace": "Orchard Road",
+      "bedrooms": 3
+    },
+    "rejections": [
+      {
+        "field": "monthly_budget",
+        "value": 9000,
+        "reason": "number_not_spoken"
+      },
+      {
+        "field": "bedrooms",
+        "value": 3,
+        "reason": "number_not_spoken"
+      },
+      {
+        "field": "workplace",
+        "value": "Orchard Road",
+        "reason": "not_in_transcript"
+      }
+    ],
+    "surviving_filters": {
+      "monthly_budget": 3500,
+      "minimum_sqft": 600,
+      "workplace": "SGInnovate",
+      "maximum_commute_minutes": 20
+    }
+  }
+}
