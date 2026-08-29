@@ -1,6 +1,6 @@
 {
   "generated_by": "app/static/index.html parseBrief(), executed in Node",
-  "note": "Field values are exactly what the console form would submit for the same brief. A field absent from a brief is left unset rather than guessed.",
+  "note": "Field values are exactly what the console form would submit for the same brief. A field absent from a brief is left unset rather than guessed. Briefs without punctuation are the spoken ones: the microphone returns no commas, and number words are turned into digits only where a unit follows them, so \"one-north\" and \"Block 71\" survive as place names. A district outside Singapore's 1-28 is dropped and reported unread rather than sent as a filter that can match nothing.",
   "cases": [
     {
       "brief": "S$3,500, at least 600 sqft, 2 bed near SGInnovate, 20 min",
@@ -42,9 +42,57 @@
         "minimum_sqft": 800,
         "bedrooms": 2,
         "maximum_commute_minutes": 30,
-        "workplace": "Tampines 30 minutes"
+        "workplace": "Tampines"
       },
       "unread": ""
+    },
+    {
+      "brief": "three thousand five hundred dollars two bedroom near Block 71 twenty minutes",
+      "fields": {
+        "monthly_budget": 3500,
+        "bedrooms": 2,
+        "maximum_commute_minutes": 20,
+        "workplace": "Block 71"
+      },
+      "unread": ""
+    },
+    {
+      "brief": "3500 a month 2 bed near one-north 20 minutes",
+      "fields": {
+        "monthly_budget": 3500,
+        "bedrooms": 2,
+        "maximum_commute_minutes": 20,
+        "workplace": "one-north"
+      },
+      "unread": ""
+    },
+    {
+      "brief": "S$3500 at least 600 square feet 2 bedrooms near SGInnovate 20 minutes in district 15 with a pool",
+      "fields": {
+        "monthly_budget": 3500,
+        "minimum_sqft": 600,
+        "bedrooms": 2,
+        "maximum_commute_minutes": 20,
+        "district": "15",
+        "workplace": "SGInnovate"
+      },
+      "unread": "pool"
+    },
+    {
+      "brief": "2 bed in districts 15 and 16 under 4000",
+      "fields": {
+        "monthly_budget": 4000,
+        "bedrooms": 2,
+        "district": "15,16"
+      },
+      "unread": ""
+    },
+    {
+      "brief": "district 99 two bed",
+      "fields": {
+        "bedrooms": 2
+      },
+      "unread": "district 99"
     },
     {
       "brief": "somewhere nice with a pool",
