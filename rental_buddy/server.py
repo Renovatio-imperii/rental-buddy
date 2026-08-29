@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import mimetypes
 import os
 import re
@@ -15,12 +16,10 @@ from dataclasses import replace
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from .adapters import geocoding as geocoding_adapter
-from .adapters import local_locations, onemap as onemap_adapter
-from .adapters.routing import RouteRequest
 from .board import (BoardError, claim_task, integrate_task, load_board, release_task,
                     review_task, update_task)
 from .config import DEFAULT_STATIC_DIR, PROJECT_ROOT, load_env_file
+from .adapters import local_locations
 from .engine import RentalSearch, database_stats, recommend
 from .voice import interpret as interpret_voice
 from .lifestyle import (
@@ -118,6 +117,12 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
             if parsed.path == "/api/board":
                 self._send_json(load_board())
                 return
+            if parsed.path == "/api/area":
+                # Resolving an area is a local lookup, so the map can start moving
+                # the moment it is spoken, before the search finishes.
+                found = local_locations.area_centre(str(query_area(parsed)))
+                self._send_json(found)
+                return
             if parsed.path == "/api/recommendations":
                 query = parse_qs(parsed.query)
                 bedrooms = _optional_int(query.get("bedrooms", [None])[0])
@@ -134,6 +139,12 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                 # the ranked result rather than changing how candidates are scored.
                 # A wider pull is requested first so filtering cannot silently
                 # return fewer than the caller asked for.
+                # Area search: resolve a spoken place to a centre from the packaged
+                # address snapshot, then keep candidates within a radius of it.
+                area_name = str(query.get("area", [""])[0]).strip()
+                area = local_locations.area_centre(area_name) if area_name else None
+                radius_km = _positive_float(query.get("area_radius_km", [None])[0], 3.0)
+
                 districts = _districts(query.get("district", [None])[0])
                 if districts:
                     result = recommend(replace(search, limit=min(20, max(search.limit * 5, 20))))
@@ -144,6 +155,54 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                         "matched": len(kept),
                         "source": "district recorded on the packaged rent estimate",
                     }
+                elif area is not None:
+                    result = recommend(replace(search, limit=min(20, max(search.limit * 5, 20))))
+                    pool_size = len(result["candidates"])
+                    if area["status"] != "verified":
+                        # An area we could not place is reported, not guessed at,
+                        # and the unfiltered ranking is returned unchanged.
+                        result["summary"]["area_filter"] = {
+                            "requested": area_name,
+                            "status": "unresolved",
+                            "reason": area.get("reason"),
+                            "provider": area.get("provider"),
+                            "effect": "no area filter was applied",
+                        }
+                        result["candidates"] = result["candidates"][: search.limit]
+                    else:
+                        near = []
+                        unplaced = 0
+                        for candidate in result["candidates"]:
+                            location = candidate.get("location") or {}
+                            if location.get("status") != "verified":
+                                unplaced += 1
+                                continue
+                            km = _haversine_km(area["latitude"], area["longitude"],
+                                               location["latitude"], location["longitude"])
+                            if km <= radius_km:
+                                candidate["area_distance_km"] = round(km, 2)
+                                near.append((km, candidate))
+                        near.sort(key=lambda pair: pair[0])
+                        result["candidates"] = [c for _, c in near][: search.limit]
+                        result["summary"]["area_filter"] = {
+                            "requested": area_name,
+                            "status": "verified",
+                            "centre": {"latitude": round(area["latitude"], 6),
+                                       "longitude": round(area["longitude"], 6)},
+                            "radius_km": radius_km,
+                            "matched": len(near),
+                            "skipped_without_coordinates": unplaced,
+                            # The engine caps a request at 20 candidates, so the
+                            # area filter narrows the top of the national ranking
+                            # rather than ranking the area itself. A thin result
+                            # means few of the strongest national candidates sit
+                            # in this area, not that the area is empty.
+                            "pool_searched": pool_size,
+                            "pool_note": "filtered from the top 20 nationally ranked candidates, not ranked within the area",
+                            "provider": area.get("provider"),
+                            "source": area.get("source"),
+                            "method": area.get("payload", {}).get("method"),
+                        }
                 else:
                     result = recommend(search)
                 preferences = parse_preferences({
@@ -187,72 +246,6 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                     radius_m=int(query.get("radius_m", [1500])[0]),
                     limit=int(query.get("limit", [30])[0]),
                 ))
-                return
-            if parsed.path == "/api/commutes":
-                query = parse_qs(parsed.query)
-                workplace_name = str(query.get("workplace", [""])[0]).strip()
-                projects = [str(value).strip() for value in query.get("project", []) if str(value).strip()]
-                if not workplace_name or not projects:
-                    raise ValueError("workplace and at least one project are required")
-                workplace = geocoding_adapter.geocode(workplace_name)
-                if workplace.get("status") != "verified" and workplace_name.casefold() == "sginnovate":
-                    # Offline fallback captured and verified in the checked-in
-                    # enrichment artifact on 2026-08-29. It is a location fix,
-                    # not a live route and is only valid for this exact label.
-                    workplace = {
-                        "status": "verified",
-                        "provider": "packaged_verified_geocode",
-                        "source": "artifacts/enrichment/enrichment-20260829T061810Z.json",
-                        "checked_at": "2026-08-29T06:17:53.453014+00:00",
-                        "latitude": 1.2881219,
-                        "longitude": 103.847603,
-                    }
-                if workplace.get("status") != "verified":
-                    self._send_json({"status": "unresolved",
-                                     "reason": f"workplace_{workplace.get('reason', 'unresolved')}",
-                                     "provider": workplace.get("provider"), "commutes": []})
-                    return
-                commutes = []
-                for project in projects[:8]:
-                    origin = local_locations.lookup_project(project)
-                    if origin.get("status") != "verified":
-                        commutes.append({"project": project, "status": "unresolved",
-                                         "reason": "project_location_unresolved"})
-                        continue
-                    route = onemap_adapter.public_transport_route(RouteRequest(
-                        origin_latitude=origin["latitude"], origin_longitude=origin["longitude"],
-                        destination_latitude=workplace["latitude"], destination_longitude=workplace["longitude"],
-                    ))
-                    if route.get("status") != "verified" and workplace_name.casefold() == "sginnovate":
-                        artifact = PROJECT_ROOT / "artifacts" / "enrichment" / "enrichment-20260829T061810Z.json"
-                        try:
-                            cached_result = json.loads(artifact.read_text(encoding="utf-8")).get("result", {})
-                            cached_candidate = next(
-                                candidate for candidate in cached_result.get("candidates", [])
-                                if str(candidate.get("normalized_building") or candidate.get("building") or "").upper()
-                                == project.upper()
-                            )
-                            cached_commute = cached_candidate.get("commute") or {}
-                            if cached_commute.get("status") == "verified" and cached_commute.get("mode") == "public_transport":
-                                route = {
-                                    "status": "verified",
-                                    "provider": cached_commute.get("provider") or "onemap_routing",
-                                    "source": cached_commute.get("source"),
-                                    "checked_at": cached_commute.get("checked_at"),
-                                    "duration_minutes": cached_commute.get("minutes"),
-                                    "mode": "public_transport",
-                                    "cache_state": "same_day_verified_fallback",
-                                }
-                        except (OSError, ValueError, StopIteration, TypeError):
-                            pass
-                    commutes.append({"project": project, **route})
-                self._send_json({
-                    "status": "verified",
-                    "estimate_semantics": "onemap_public_transport_route",
-                    "workplace": {"label": workplace_name, "latitude": workplace["latitude"],
-                                  "longitude": workplace["longitude"], "provider": workplace.get("provider")},
-                    "commutes": commutes,
-                })
                 return
             if parsed.path == "/api/schools":
                 query = parse_qs(parsed.query)
@@ -401,6 +394,28 @@ def _attach_offline_amenities(result: dict) -> None:
         candidate["nearby"] = looked_up["nearby"]
         if (candidate.get("location") or {}).get("status") != "verified":
             candidate["location"] = looked_up["location"]
+
+
+def query_area(parsed: object) -> str:
+    return str(parse_qs(getattr(parsed, "query", "")).get("name", [""])[0]).strip()
+
+
+def _positive_float(value: object, default: float) -> float:
+    try:
+        parsed = float(str(value))
+    except (TypeError, ValueError):
+        return default
+    return parsed if 0 < parsed <= 25 else default
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance. Straight-line separation, not travel distance."""
+    radius = 6371.0088
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = p2 - p1
+    dl = math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * radius * math.asin(math.sqrt(a))
 
 
 def _districts(value: object) -> set[str]:

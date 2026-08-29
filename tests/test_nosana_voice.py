@@ -350,12 +350,25 @@ class VoiceConversationContractTests(unittest.TestCase):
             encoding="utf-8"
         )
 
-    def test_all_four_fields_are_required_before_a_search(self) -> None:
+    def test_each_utterance_refines_the_shortlist(self) -> None:
+        # The shortlist narrows as the conversation goes, rather than waiting for
+        # a complete brief: say an area, then a size, then a budget.
         self.assertIn("const REQUIRED_SLOTS = ['monthly_budget', 'minimum_sqft', 'bedrooms', 'maximum_commute_minutes']", self.html)
         self.assertIn("function missingSlots", self.html)
-        # A short brief asks rather than searching.
-        self.assertIn("if (missing.length) {", self.html)
-        self.assertIn("askForSlot(missing[0])", self.html)
+        self.assertIn("function describeCriteria", self.html)
+        # Still-open fields are reported, never used to block the search.
+        self.assertIn("Still open:", self.html)
+        self.assertIn("await search();", self.html)
+
+    def test_an_utterance_that_changes_nothing_does_not_research(self) -> None:
+        self.assertIn("Nothing in that changed the search.", self.html)
+
+    def test_an_area_moves_the_map_before_the_search_returns(self) -> None:
+        self.assertIn("function flyToArea", self.html)
+        self.assertIn("/api/area?name=", self.html)
+        self.assertIn("if (read.fields.area) await flyToArea(read.fields.area);", self.html)
+        # An area the snapshot cannot place is said aloud, not guessed at.
+        self.assertIn("I could not place ${name} on the map", self.html)
 
     def test_every_required_field_has_a_spoken_question(self) -> None:
         for field in ("monthly_budget", "minimum_sqft", "bedrooms", "maximum_commute_minutes"):
@@ -438,3 +451,33 @@ class NoPreferenceTests(unittest.TestCase):
 
     def test_the_model_is_told_any_is_expressible(self) -> None:
         self.assertIn('or the string "any" when the user says bedrooms do not matter', self.html)
+
+
+class PersistentVoiceTests(unittest.TestCase):
+    """The microphone is a toggle: it keeps listening so the map can be refined by talking."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = (Path(__file__).resolve().parents[1] / "app" / "static" / "index.html").read_text(
+            encoding="utf-8"
+        )
+
+    def test_the_microphone_is_held_open_until_toggled_off(self) -> None:
+        self.assertIn("let voiceHeldOpen = false;", self.html)
+        self.assertIn("if (voiceHeldOpen) setTimeout(() => { if (voiceHeldOpen) startListening(); }, 250);", self.html)
+        self.assertIn("stopVoice('You turned the microphone off.')", self.html)
+
+    def test_a_real_fault_ends_the_session_rather_than_spinning(self) -> None:
+        # Retrying a refused microphone forever would just spin.
+        self.assertIn("voiceHeldOpen = false;", self.html.split("if (failure) {")[1][:400])
+
+    def test_the_held_state_is_visible(self) -> None:
+        self.assertIn(".mic.held", self.html)
+        self.assertIn("function updateMicAffordance", self.html)
+
+    def test_leaving_the_page_closes_the_microphone(self) -> None:
+        self.assertIn("window.addEventListener('pagehide', () => stopVoice(''));", self.html)
+
+    def test_area_search_is_offered_to_the_model_and_the_form(self) -> None:
+        self.assertIn('name="area"', self.html)
+        self.assertIn("area (string, a Singapore place or neighbourhood", self.html)
