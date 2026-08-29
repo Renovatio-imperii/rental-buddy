@@ -219,12 +219,12 @@
 <div class="shell">
 
   <div class="topbar">
-    <span class="brand">RENTAL BUDDY <b>// GOD'S EYE</b></span>
-    <span class="tele"><span class="dot" id="link-dot"></span><span id="link-text">LINK …</span></span>
-    <span class="tele">EST <b id="tele-estimates">—</b></span>
-    <span class="tele">PROJECTS <b id="tele-projects">—</b></span>
-    <span class="tele">LATEST EVIDENCE <b id="tele-latest">—</b></span>
-    <span class="tele">BOARD REV <b id="tele-board">—</b></span>
+    <span class="brand">RENTAL BUDDY</span>
+    <span class="tele"><span class="dot" id="link-dot" title="Connection to the Rental Buddy service"></span><span id="link-text" hidden></span></span>
+    <span class="tele"><b id="tele-estimates">—</b> rent estimates</span>
+    <span class="tele"><b id="tele-projects">—</b> buildings covered</span>
+    <span class="tele">signed rents through <b id="tele-latest">—</b></span>
+    <span class="tele" id="tele-board" hidden></span>
     <span class="spacer"></span>
     <span class="tele">OPERATOR <b>JASPER</b> · P-2</span>
     <span class="tele" id="tele-clock">—</span>
@@ -1006,21 +1006,28 @@ function clock() {
 setInterval(clock, 1000);
 clock();
 
+/* "2026-07" reads like a version string; render it as "Jul 2026". */
+function humanMonth(value) {
+  const m = String(value || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m) return value;
+  const t = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
+  return t.toLocaleString('en-SG', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
 async function health() {
-  const dot = document.querySelector('#link-dot'), text = document.querySelector('#link-text');
+  const dot = document.querySelector('#link-dot');
   try {
     const response = await fetch('/api/health');
     const h = await response.json();
     dot.className = 'dot live';
-    text.textContent = 'LINK LIVE';
+    dot.title = 'Connected to the Rental Buddy service';
     const stats = h.rental_data || {};
     if (stats.estimate_rows != null) document.querySelector('#tele-estimates').textContent = Number(stats.estimate_rows).toLocaleString();
     if (stats.projects != null) document.querySelector('#tele-projects').textContent = Number(stats.projects).toLocaleString();
-    if (stats.latest_contract_month) document.querySelector('#tele-latest').textContent = stats.latest_contract_month;
-    if (h.board_revision != null) document.querySelector('#tele-board').textContent = h.board_revision;
+    if (stats.latest_contract_month) document.querySelector('#tele-latest').textContent = humanMonth(stats.latest_contract_month);
   } catch {
     dot.className = 'dot down';
-    text.textContent = 'LINK DOWN';
+    dot.title = 'Cannot reach the Rental Buddy service';
   }
 }
 health();
