@@ -384,3 +384,57 @@ class VoiceConversationContractTests(unittest.TestCase):
     def test_nosana_failure_falls_back_to_the_typed_parser(self) -> None:
         self.assertIn("Nosana unavailable (", self.html)
         self.assertIn("read with the built-in parser instead", self.html)
+
+
+class SpeechWindowTests(unittest.TestCase):
+    """A full brief has pauses in it; the window must not close on the first one."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = (Path(__file__).resolve().parents[1] / "app" / "static" / "index.html").read_text(
+            encoding="utf-8"
+        )
+
+    def test_recognition_continues_across_pauses(self) -> None:
+        self.assertIn("recognition.continuous = true;", self.html)
+        self.assertNotIn("recognition.continuous = false;", self.html)
+
+    def test_a_quiet_gap_closes_the_window_not_a_pause(self) -> None:
+        self.assertIn("const QUIET_MS = 3500;", self.html)
+        self.assertIn("restartQuietTimer", self.html)
+        # Speech of any kind reopens the window.
+        self.assertIn("// Any speech at all — even a half word — keeps the window open.", self.html)
+
+    def test_the_session_cannot_run_forever(self) -> None:
+        self.assertIn("const MAX_SESSION_MS = 45000;", self.html)
+        self.assertIn("setTimeout(finish, MAX_SESSION_MS)", self.html)
+
+    def test_the_speaker_is_told_pauses_are_allowed(self) -> None:
+        self.assertIn("pauses are fine", self.html)
+        self.assertIn("still listening", self.html)
+
+
+class NoPreferenceTests(unittest.TestCase):
+    """'Any' is an answer. Without this the agent asks for bedrooms forever."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = (Path(__file__).resolve().parents[1] / "app" / "static" / "index.html").read_text(
+            encoding="utf-8"
+        )
+
+    def test_no_preference_is_recognised(self) -> None:
+        self.assertIn("const NO_PREFERENCE", self.html)
+        for form in ("don", "matter", "flexible", "no preference"):
+            self.assertIn(form, self.html.split("const NO_PREFERENCE")[1][:400])
+
+    def test_a_declined_field_is_detected_next_to_its_own_word(self) -> None:
+        # Proximity matters: "any time" near a commute must not blank bedrooms.
+        self.assertIn("function declinedFields", self.html)
+        self.assertIn("const FIELD_WORDS", self.html)
+
+    def test_declining_stores_the_empty_value_the_form_submits(self) -> None:
+        self.assertIn("if (read.fields[key] === undefined) read.fields[key] = '';", self.html)
+
+    def test_the_model_is_told_any_is_expressible(self) -> None:
+        self.assertIn('or the string "any" when the user says bedrooms do not matter', self.html)

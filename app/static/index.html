@@ -212,22 +212,21 @@
       border:1px solid rgba(255,180,84,.22); color:var(--warn); font-size:11.5px; line-height:1.5; }
 
     /* ---------- spoken brief ---------- */
-    .brief { background:rgba(8,8,14,.94); border-top:1px solid var(--glass-border); padding:13px 14px 0; }
-    .brief-row { display:flex; gap:14px; align-items:center; }
+    .brief { background:rgba(8,8,14,.94); border-top:1px solid var(--glass-border); padding:10px 14px 2px; }
 
     /* The microphone is the primary control, so it is sized like one. */
-    .mic { display:flex; align-items:center; gap:10px; flex:0 0 auto; cursor:pointer;
-      background:var(--accent-dim); border:1px solid rgba(0,212,255,.42); border-radius:12px;
-      padding:13px 20px; color:var(--accent); font-family:var(--font-mono); font-size:11px;
-      font-weight:650; letter-spacing:1.3px; text-transform:uppercase; position:relative;
-      transition:background .15s, border-color .15s, color .15s; }
+    .mic { display:flex; align-items:center; gap:8px; flex:0 0 auto; cursor:pointer;
+      background:var(--accent-dim); border:1px solid rgba(0,212,255,.42); border-radius:8px;
+      padding:9px 14px; min-height:36px; color:var(--accent); font-family:var(--font-mono);
+      font-size:11px; font-weight:700; letter-spacing:1.3px; text-transform:uppercase;
+      position:relative; transition:background .15s, border-color .15s, color .15s; }
     .mic:hover { background:rgba(0,212,255,.2); border-color:var(--accent); color:var(--text-primary); }
     .mic:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
 
     /* Listening is a live state, so it is shown as one and not merely written. */
     .mic.listening { background:rgba(255,90,110,.16); border-color:rgba(255,90,110,.6); color:#ff8fa3; }
     .mic.listening .mic-glyph { animation:mic-live 1.1s ease-in-out infinite; }
-    .mic.listening::after { content:""; position:absolute; inset:-4px; border-radius:15px;
+    .mic.listening::after { content:""; position:absolute; inset:-4px; border-radius:11px;
       border:1px solid rgba(255,90,110,.45); animation:mic-ring 1.6s ease-out infinite; pointer-events:none; }
     @keyframes mic-live { 0%,100%{opacity:1} 50%{opacity:.4} }
     @keyframes mic-ring { 0%{transform:scale(1);opacity:.7} 100%{transform:scale(1.07);opacity:0} }
@@ -239,10 +238,10 @@
     .mic[aria-disabled="true"]:hover { border-color:rgba(255,180,84,.45); color:var(--warn); }
     .mic[aria-disabled="true"]::after { content:none; }
 
-    .mic-glyph { width:12px; height:18px; border-radius:6px 6px 5px 5px; border:2px solid currentColor;
-      position:relative; flex:0 0 auto; }
-    .mic-glyph::after { content:""; position:absolute; left:50%; bottom:-6px; width:9px; height:2px;
-      margin-left:-4.5px; background:currentColor; }
+    .mic-glyph { width:9px; height:14px; border-radius:5px 5px 4px 4px; border:1.5px solid currentColor;
+      position:relative; flex:0 0 auto; margin-bottom:2px; }
+    .mic-glyph::after { content:""; position:absolute; left:50%; bottom:-4px; width:7px; height:1.5px;
+      margin-left:-3.5px; background:currentColor; }
 
     /* What the microphone heard, verbatim. */
     .brief-heard { flex:1 1 auto; min-width:0; font-family:var(--font-mono); font-size:13px;
@@ -273,11 +272,19 @@
     .chip-click:hover { border-color:var(--accent); color:var(--text-primary); }
     .chip-on { border-color:var(--accent); background:var(--accent-dim); color:var(--text-primary); }
 
-    /* ---------- lifestyle preference chips ---------- */
-    .prefs { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding:8px 16px;
-      border-top:1px solid var(--glass-border); background:rgba(8,8,14,.94);
+    /* ---------- lifestyle preferences ---------- */
+    .pref-holder { position:relative; flex:0 0 auto; }
+    #pref-toggle b { color:var(--accent); font-weight:700; }
+    #pref-toggle[aria-expanded="true"] { border-color:var(--accent); color:var(--accent); }
+    .pref-pop { position:absolute; bottom:calc(100% + 8px); right:0; z-index:20; width:max(280px,26vw);
+      display:flex; flex-direction:column; gap:9px; padding:11px; border-radius:11px;
+      background:rgba(10,11,18,.98); border:1px solid var(--glass-border);
+      box-shadow:0 12px 34px rgba(0,0,0,.6);
       font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.1px; text-transform:uppercase; }
-    .prefs-label { color:var(--text-dim); }
+    /* A class-level display beats the user-agent [hidden] rule, so the closed
+       state has to be stated here or the panel opens itself. */
+    .pref-pop[hidden] { display:none; }
+    .pref-pop-row { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
     .prefs-chips { display:flex; gap:6px; flex-wrap:wrap; }
     .prefs-chips:empty::after { content:"none — showing every property that fits budget and size";
       color:var(--text-dim); text-transform:none; letter-spacing:.4px; font-size:10px; }
@@ -291,15 +298,17 @@
     .pref-add, .pref-policy select { background:rgba(255,255,255,.04); color:var(--text-secondary);
       border:1px solid var(--glass-border); border-radius:8px; padding:4px 7px;
       font-family:var(--font-mono); font-size:9.5px; }
-    .pref-policy { display:inline-flex; align-items:center; gap:5px; color:var(--text-dim); margin-left:auto; }
+    .pref-policy { display:inline-flex; align-items:center; gap:5px; color:var(--text-dim); }
 
     .console { border-top:1px solid var(--glass-border); background:rgba(8,8,14,.94);
       padding:11px 14px; display:flex; gap:11px; align-items:flex-end; flex-wrap:wrap; }
     .console label { display:grid; gap:5px; font-family:var(--font-mono); font-size:8.8px; letter-spacing:1.2px; text-transform:uppercase; color:var(--text-dim); }
+    .console { position:relative; }
     .console input,.console select { background:rgba(255,255,255,.05); border:1px solid var(--glass-border);
-      border-radius:8px; padding:8px 10px; font-family:var(--font-mono); font-size:12.5px; min-width:0; width:112px; }
+      border-radius:8px; padding:8px 10px; font-family:var(--font-mono); font-size:12.5px; min-width:0; width:96px; }
+    .console input[name=district] { width:72px; }
     .console input:focus,.console select:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 2px var(--accent-dim); }
-    .console input[name=workplace] { width:172px; }
+    .console input[name=workplace] { width:150px; }
     .btn { background:var(--accent); color:#04121a; border:0; border-radius:8px; padding:9px 18px; cursor:pointer;
       font-family:var(--font-mono); font-size:11px; font-weight:700; letter-spacing:1.3px; text-transform:uppercase;
       min-height:36px; transition:filter .15s; }
@@ -319,6 +328,12 @@
     .plot-note .small { margin-top:9px; font-size:10.5px; line-height:1.85; letter-spacing:.5px; color:var(--text-secondary); text-transform:none; }
     .plot-note .small code { background:rgba(255,255,255,.07); padding:1px 5px; border-radius:4px; }
     .plot-note .btn { pointer-events:auto; margin-top:14px; }
+    /* An idle scene is waiting, not failing, so the opening cue drops the
+       warning colour the other plot notes carry. */
+    .plot-note .big.cue { color:var(--accent); text-shadow:0 0 10px var(--accent-glow); }
+
+    .rail-idle { margin:0; padding:14px 6px; font-family:var(--font-mono); font-size:10.5px;
+      line-height:1.85; letter-spacing:.5px; color:var(--text-secondary); }
 
     .skeleton { height:58px; border-radius:10px; flex:0 0 auto;
       background:linear-gradient(100deg,rgba(255,255,255,.03) 30%,rgba(255,255,255,.09) 50%,rgba(255,255,255,.03) 70%);
@@ -418,30 +433,11 @@
     </aside>
   </div>
 
-  <div class="prefs" id="prefs">
-    <span class="prefs-label">Must have</span>
-    <div class="prefs-chips" id="pref-chips"></div>
-    <select class="pref-add" id="pref-add"><option value="">+ Add preference…</option></select>
-    <label class="pref-policy" title="What to do with a property whose evidence is missing or whose provider failed">
-      Unverifiable
-      <select id="pref-policy">
-        <option value="keep">keep &amp; warn</option>
-        <option value="exclude">exclude</option>
-      </select>
-    </label>
-  </div>
-
-  <div class="brief">
-    <div class="brief-row">
-      <button class="mic" type="button" id="mic-button" aria-pressed="false">
-        <span class="mic-glyph" aria-hidden="true"></span>
-        <span class="mic-label" id="mic-label">Speak your brief</span>
-      </button>
-      <div class="brief-heard" id="brief-heard" aria-live="polite">
-        <span class="hint">Press the microphone and say what you need — e.g. “S$3,500, at least 600 sqft,
-          2 bed near SGInnovate, 20 minutes”. Everything heard is shown back as chips you can correct.</span>
-      </div>
-    </div>
+  <!-- Shown only when the microphone has something to report: what it heard,
+       the fields read from it, and anything it could not place. Kept out of the
+       layout entirely the rest of the time so the scene keeps the height. -->
+  <div class="brief" id="brief" hidden>
+    <div class="brief-heard" id="brief-heard" aria-live="polite"></div>
     <div class="chips-row" id="brief-chips" aria-live="polite"></div>
   </div>
 
@@ -449,11 +445,36 @@
     <label>Budget / mo<input name="monthly_budget" type="number" min="500" step="50" value="3500" required></label>
     <label>Min sqft<input name="minimum_sqft" type="number" min="100" step="10" value="600" required></label>
     <label>Beds<select name="bedrooms"><option value="">Any</option><option>1</option><option>2</option><option>3</option><option>4</option></select></label>
+    <label>District<input name="district" type="text" inputmode="numeric" placeholder="any"></label>
     <label>Workplace<input name="workplace" value="SGInnovate" placeholder="Office or address"></label>
     <label>Max commute<input name="maximum_commute_minutes" type="number" min="5" step="5" value="20"></label>
-    <label>District<input name="district" type="text" inputmode="numeric" placeholder="any" style="width:74px"></label>
+    <button class="mic" type="button" id="mic-button" aria-pressed="false" title="Search by voice">
+      <span class="mic-glyph" aria-hidden="true"></span>
+      <span class="mic-label" id="mic-label">Speak</span>
+    </button>
     <button class="btn" type="submit" id="search-button">Acquire</button>
     <span class="spacer"></span>
+
+    <!-- Preferences keep every capability they had; they simply stop holding a
+         whole row open above the scene. The count is on the button, so a filter
+         that is silently narrowing the results can never be out of sight. -->
+    <div class="pref-holder">
+      <button class="btn btn-ghost" type="button" id="pref-toggle" aria-expanded="false"
+              aria-controls="pref-pop">Must have <b id="pref-count">none</b></button>
+      <div class="pref-pop" id="pref-pop" hidden>
+        <div class="prefs-chips" id="pref-chips"></div>
+        <div class="pref-pop-row">
+          <select class="pref-add" id="pref-add"><option value="">+ Add preference…</option></select>
+          <label class="pref-policy" title="What to do with a property whose evidence is missing or whose provider failed">
+            Unverifiable
+            <select id="pref-policy">
+              <option value="keep">keep &amp; warn</option>
+              <option value="exclude">exclude</option>
+            </select>
+          </label>
+        </div>
+      </div>
+    </div>
     <span class="loadfile"><button class="btn btn-ghost" type="button" id="loadfile-btn">Load enrichment</button>
     <input type="file" id="artifact-input" accept=".json,application/json"></span>
   </form>
@@ -503,7 +524,10 @@ const contactsEl = document.querySelector('#contacts');
 const dossierEl = document.querySelector('#dossier');
 const plotNote = document.querySelector('#plot-note');
 
-const state = { candidates: [], workplace: null, tracked: null };
+/* `searched` separates a session nobody has asked anything of yet from one
+   whose screen came back empty: the first is an invitation, the second a
+   result. */
+const state = { candidates: [], workplace: null, tracked: null, searched: false };
 const schoolLoads = new Map();
 const restaurantLoads = new Map();
 let viewer = null;
@@ -1218,17 +1242,8 @@ function frameOpeningView({ duration = 0, flat = !sceneIs3D } = {}) {
   redraw();
 }
 
-/* The first result set comes from the search this page runs on load, which
-   nobody asked for; refitting to it would throw the opening frame away before
-   it had been seen. That one fit is skipped. Every later fit — a search the
-   operator actually submitted — flies as normal, and a user-initiated search
-   releases the hold up front in case the boot search never returned a fit. */
-let openingViewHeld = true;
-const releaseOpeningView = () => { openingViewHeld = false; };
-
 function fitContacts(pitchDegrees, headingDegrees) {
   if (!viewer || !sceneReady) return;
-  if (openingViewHeld) { releaseOpeningView(); return; }
   const sphere = contactSphere();
   if (!sphere) {
     // Nothing placed to frame, so the camera goes home — the same opening frame
@@ -1504,7 +1519,13 @@ function pips(candidate) {
 function renderContacts() {
   const list = state.candidates;
   document.querySelector('#contacts-count').textContent = list.length ? `${list.length} PROPERTIES` : '—';
-  if (!list.length) { contactsEl.innerHTML = ''; return; }
+  if (!list.length) {
+    // Nothing is screened until the operator asks for it, so an untouched
+    // session shows the invitation rather than an empty panel.
+    contactsEl.innerHTML = state.searched ? '' :
+      `<p class="rail-idle">No shortlist yet. Give a brief — budget, size, bedrooms — and <b>Acquire</b> to screen the packaged signed-rent model.</p>`;
+    return;
+  }
 
   contactsEl.innerHTML = list.map((candidate, i) => {
     const hasFix = candidate.location && candidate.location.status === 'verified';
@@ -1592,7 +1613,10 @@ function renderPlotNote() {
   document.querySelector('#hud-fix').textContent = fixed;
   document.querySelector('#hud-nofix').textContent = total - fixed;
 
-  if (!total) {
+  if (!total && !state.searched) {
+    plotNote.innerHTML = `<div class="big cue">Marina Bay · standing by</div>
+      <div class="small">No shortlist has been screened yet. Set a budget and size, then <b>Acquire</b>; the properties that match are placed in the scene, and picking one from the shortlist flies the camera to it.</div>`;
+  } else if (!total) {
     plotNote.innerHTML = `<div class="big">No properties</div>
       <div class="small">Set a budget and size, then <b>Acquire</b> to screen the packaged signed-rent model.</div>`;
   } else if (!fixed) {
@@ -1794,6 +1818,7 @@ async function hydrateRestaurants(candidates = state.candidates.slice()) {
 
 /* ---------- render pipeline ---------- */
 function renderResult(data, sourceNote) {
+  state.searched = true;
   state.candidates = data.candidates || [];
   state.workplace = deriveWorkplace(data);
   state.tracked = null;
@@ -1879,7 +1904,28 @@ function setPreference(key, value) {
   return true;
 }
 
+const prefToggle = document.querySelector('#pref-toggle');
+const prefPop = document.querySelector('#pref-pop');
+const prefCount = document.querySelector('#pref-count');
+
+function setPrefsOpen(open) {
+  prefPop.hidden = !open;
+  prefToggle.setAttribute('aria-expanded', String(open));
+}
+prefToggle.addEventListener('click', () => setPrefsOpen(prefPop.hidden));
+// A click anywhere else closes it, so the panel never sits over the scene.
+document.addEventListener('click', event => {
+  if (!prefPop.hidden && !event.target.closest('.pref-holder')) setPrefsOpen(false);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !prefPop.hidden) { setPrefsOpen(false); prefToggle.focus(); }
+});
+
 function renderPrefChips() {
+  prefCount.textContent = prefState.size ? String(prefState.size) : 'none';
+  prefToggle.title = prefState.size
+    ? `${prefState.size} preference${prefState.size > 1 ? 's' : ''} narrowing the results`
+    : 'No preferences set — showing every property that fits budget and size';
   const host = document.querySelector('#pref-chips');
   host.innerHTML = [...prefState.entries()].map(([key, value]) => {
     const def = filterDefinitions.find(f => f.key === key) || { label: key, unit: '', measure: '' };
@@ -1928,7 +1974,7 @@ function filterEvaluationBlock(candidate) {
 /* ---------- actions ---------- */
 async function search(event) {
   if (event && event.preventDefault) event.preventDefault();
-  if (event) releaseOpeningView();
+  state.searched = true;
   statusLine.textContent = 'Searching historical signed-rent evidence…';
   searchButton.disabled = true;
   renderLoading();
@@ -1959,7 +2005,6 @@ document.querySelector('#loadfile-btn').addEventListener('click', () => artifact
 artifactInput.addEventListener('change', async () => {
   const file = artifactInput.files[0];
   if (!file) return;
-  releaseOpeningView();
   try {
     const parsed = JSON.parse(await file.text());
     const data = parsed.result || parsed;   // accept a raw result or a CLI enrichment artifact
@@ -2070,6 +2115,19 @@ function parseBrief(text) {
       return true;
     });
 
+  // District: "district 15", "districts 15 and 16", "d9", "in district 9 or 10".
+  // Joined with commas because that is what the recommendations endpoint parses,
+  // and bounded to Singapore's 28 postal districts so a misheard number is
+  // dropped rather than sent as a filter that can match nothing.
+  take(/\bdistricts?\s+(\d{1,2}(?:\s*(?:,|and|or|&|\/)\s*\d{1,2})*)\b|\bd(\d{1,2}(?:\s*(?:,|and|or|&|\/)\s*\d{1,2})*)\b/,
+    m => {
+      const numbers = (m[1] || m[2] || '').match(/\d{1,2}/g) || [];
+      const kept = [...new Set(numbers.map(Number).filter(n => n >= 1 && n <= 28))];
+      if (!kept.length) return null;
+      fields.district = kept.join(',');
+      return true;
+    });
+
   // Workplace: the text after "near"/"close to"/"to work at". A typed brief ends
   // that phrase with a comma, but a spoken one arrives without punctuation, so
   // the name runs straight on into whatever was said next. Three cuts end it: a
@@ -2142,6 +2200,7 @@ function applyBriefToForm(fields) {
 function renderBriefChips(unread) {
   const entries = Object.entries(briefFields);
   if (!entries.length && !unread) { briefChips.innerHTML = ''; return; }
+  briefStrip.hidden = false;
 
   const chips = entries.map(([key, value]) =>
     `<span class="brief-chip">${escapeHtml(BRIEF_LABELS[key] || key)}
@@ -2195,7 +2254,13 @@ let listening = false;
 // actually know.
 const HEARD_SOURCE = '<span class="brief-source">Heard by your browser\u2019s speech recognition</span>';
 
-function showHeard(html) { heardEl.innerHTML = html; }
+const briefStrip = document.querySelector('#brief');
+/* Anything the microphone reports opens the strip; nothing to report leaves the
+   scene the extra height. */
+function showHeard(html) {
+  heardEl.innerHTML = html;
+  briefStrip.hidden = false;
+}
 
 function setListening(on) {
   listening = on;
@@ -2232,16 +2297,36 @@ function startListening() {
   recognition = new SpeechRecognitionApi();
   recognition.lang = 'en-SG';
   recognition.interimResults = true;    // the words appear as they are recognised
-  recognition.continuous = false;
+  recognition.continuous = true;        // a full brief has pauses in it
   recognition.maxAlternatives = 1;
 
   let finalText = '';
   let failure = null;
+  let silenceTimer = null;
+  let stopping = false;
+
+  // Close the window only after a real gap, so "3500 a month … 600 square feet …
+  // any bedrooms" arrives as one command rather than three truncated ones.
+  const QUIET_MS = 3500;
+  const MAX_SESSION_MS = 45000;
+
+  const finish = () => {
+    if (stopping) return;
+    stopping = true;
+    clearTimeout(silenceTimer);
+    try { recognition.stop(); } catch { /* already stopping */ }
+  };
+  const restartQuietTimer = () => {
+    clearTimeout(silenceTimer);
+    silenceTimer = setTimeout(finish, QUIET_MS);
+  };
+  const sessionCap = setTimeout(finish, MAX_SESSION_MS);
 
   recognition.onstart = () => {
     setListening(true);
-    showHeard('<span class="hint">Listening…</span>');
-    statusLine.textContent = 'Listening. Say the budget, size, bedrooms, workplace and commute you need.';
+    restartQuietTimer();
+    showHeard('<span class="hint">Listening… take your time, pauses are fine.</span>');
+    statusLine.textContent = 'Listening. Say budget, size, bedrooms, workplace, commute and district — pauses are fine, it waits for you to finish.';
   };
 
   recognition.onresult = event => {
@@ -2252,7 +2337,10 @@ function startListening() {
       else interim += result[0].transcript;
     }
     const said = finalText || interim;
-    showHeard(`<span class="${finalText ? 'said' : 'interim'}">${escapeHtml(said.trim())}</span>${HEARD_SOURCE}`);
+    // Any speech at all — even a half word — keeps the window open.
+    restartQuietTimer();
+    const waiting = '<span class="hint"> still listening…</span>';
+    showHeard(`<span class="${finalText ? 'said' : 'interim'}">${escapeHtml(said.trim())}</span>${waiting}${HEARD_SOURCE}`);
   };
 
   recognition.onerror = event => {
@@ -2261,6 +2349,8 @@ function startListening() {
   };
 
   recognition.onend = () => {
+    clearTimeout(silenceTimer);
+    clearTimeout(sessionCap);
     setListening(false);
     const said = finalText.trim();
     if (failure) {
@@ -2304,10 +2394,37 @@ const SLOT_QUESTIONS = {
   bedrooms: 'How many bedrooms?',
   maximum_commute_minutes: 'What is the longest commute you will accept, in minutes?',
 };
+// Spoken ways of declining to constrain a field. Stored as an empty value,
+// which is exactly what the form submits for "Any".
+// Speech engines emit both ' and the typographic ’, and people say both
+// "don't matter" and "doesn't matter", so all four forms have to match.
+const NO_PREFERENCE = /\b(any|anything|no preference|(?:does\s?n[o']?|do\s?n[o']?|doesn['’]?t|don['’]?t|do not|does not)\s*t?\s*(?:matter|mind)|whatever|either way|either|no idea|not fussed|unimportant|flexible)\b/i;
+const OPTIONAL_WHEN_UNSET = new Set(['bedrooms', 'district', 'workplace']);
+const FIELD_WORDS = {
+  bedrooms: /bed(?:room)?s?/,
+  district: /district/,
+};
+
+/* Fields the speaker explicitly declined to constrain, e.g. "bedrooms don't
+   matter". Only fires when a no-preference phrase sits next to that field's own
+   word, so "any time" near a commute cannot blank the bedrooms. */
+function declinedFields(transcript) {
+  const text = String(transcript || '').toLowerCase();
+  const declined = {};
+  for (const [key, word] of Object.entries(FIELD_WORDS)) {
+    const near = new RegExp(
+      `(?:${NO_PREFERENCE.source})[^.,;]{0,24}${word.source}|${word.source}[^.,;]{0,24}(?:${NO_PREFERENCE.source})`,
+      'i');
+    if (near.test(text)) declined[key] = '';
+  }
+  return declined;
+}
+
 const SLOT_RULES = {
   monthly_budget: v => (Number.isFinite(+v) && +v >= 200 ? Math.round(+v) : null),
   minimum_sqft: v => (Number.isFinite(+v) && +v >= 50 ? Math.round(+v) : null),
-  bedrooms: v => (Number.isFinite(+v) && +v >= 1 && +v <= 4 ? Math.round(+v) : null),
+  bedrooms: v => (NO_PREFERENCE.test(String(v)) ? ''
+    : (Number.isFinite(+v) && +v >= 1 && +v <= 4 ? Math.round(+v) : null)),
   maximum_commute_minutes: v => (Number.isFinite(+v) && +v >= 5 && +v <= 180 ? Math.round(+v) : null),
   workplace: v => (typeof v === 'string' && v.trim() && v.trim().length <= 60 ? v.trim() : null),
   district: v => {
@@ -2329,7 +2446,7 @@ const NOSANA_PROMPT =
   'Keys, all optional — include a key ONLY if the user actually stated it:\n' +
   '  monthly_budget (number, SGD per month)\n' +
   '  minimum_sqft (number)\n' +
-  '  bedrooms (integer 1-4)\n' +
+  '  bedrooms (integer 1-4, or the string "any" when the user says bedrooms do not matter)\n' +
   '  maximum_commute_minutes (integer)\n' +
   '  workplace (string)\n' +
   '  district (integer 1-28, Singapore postal district)\n' +
@@ -2472,6 +2589,16 @@ async function handleUtterance(transcript) {
 
   // An answer to a direct question only counts if it filled that field.
   const answered = awaitingSlot;
+  // "any" declines to constrain the field, which is an answer, not a gap —
+  // whether said up front or in reply to the question.
+  const declined = declinedFields(transcript);
+  for (const key of Object.keys(declined)) {
+    if (read.fields[key] === undefined) read.fields[key] = '';
+  }
+  if (answered && OPTIONAL_WHEN_UNSET.has(answered) && NO_PREFERENCE.test(transcript)
+      && read.fields[answered] === undefined) {
+    read.fields[answered] = '';
+  }
   voiceSlots = { ...voiceSlots, ...read.fields };
   applySlotsToForm();
 
@@ -2538,6 +2665,7 @@ async function health() {
 health();
 
 /* ---------- boot ---------- */
+renderContacts();
 renderDossier();
 renderPlotNote();
 renderLayerToggles();
@@ -2547,8 +2675,12 @@ buildScene().then(() => {
   if (viewer) wirePicking();
   // Shareable searches: prefill the console from URL query parameters.
   const initial = new URLSearchParams(location.search);
+  let shared = false;
   for (const element of form.elements) {
-    if (element.name && initial.has(element.name)) element.value = initial.get(element.name);
+    if (element.name && initial.has(element.name)) {
+      element.value = initial.get(element.name);
+      shared = true;
+    }
   }
   // Palette variant switch, for comparing the two console looks side by side.
 // Persisted per browser so a reviewer's choice survives a reload.
@@ -2575,7 +2707,13 @@ if (qaBrief) {
   if (frozen === 'loading') { statusLine.textContent = 'Searching historical signed-rent evidence…'; renderLoading(); }
   else if (frozen === 'empty') { renderEmpty(); }
   else if (frozen === 'error') { renderError('Simulated failure for QA evidence.'); }
-  else search();
+  // A link carrying search fields is a screen somebody asked for, so it still
+  // runs on arrival.
+  else if (shared) search();
+  // Otherwise nothing is screened: the session opens on the Marina Bay frame
+  // with an empty shortlist, and waits for the operator's own brief. Screening
+  // on load put four buildings and a camera flight in front of a question
+  // nobody had asked yet.
 });
 </script>
 </body>
