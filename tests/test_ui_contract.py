@@ -107,6 +107,27 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("countrywide snapshot", lowered)
         self.assertNotIn("best restaurants", lowered)
 
+    def test_every_mapped_restaurant_is_a_keyboard_accessible_map_control(self) -> None:
+        self.assertIn('class="restaurant-row chip-click"', self.html)
+        self.assertIn('data-amenity="food"', self.html)
+        self.assertIn('type="button"', self.html)
+        self.assertIn("items.slice(10).map(restaurantRow)", self.html)
+        self.assertIn("Show ${items.length - 10} more mapped restaurants", self.html)
+
+    def test_unmapped_restaurant_is_not_presented_as_clickable(self) -> None:
+        self.assertIn('class="restaurant-row nofix"', self.html)
+        self.assertIn("No coordinates in the source, so this restaurant cannot be shown on the map", self.html)
+
+    def test_verified_workplace_is_a_fly_to_control(self) -> None:
+        self.assertIn("function workplaceLayer", self.html)
+        self.assertIn('data-amenity="workplace"', self.html)
+        self.assertIn("VIEW ON MAP", self.html)
+        self.assertIn("Position recovered from the verified routing request", self.html)
+
+    def test_dossier_has_a_clear_information_hierarchy(self) -> None:
+        for heading in ("Rental evidence", "Map and commute", "What is nearby", "Why it fits"):
+            self.assertIn(heading, self.html)
+
     def test_mobile_breakpoints_present(self) -> None:
         self.assertIn("@media (max-width:900px)", self.html)
         self.assertIn("@media (max-width:560px)", self.html)

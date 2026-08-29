@@ -161,6 +161,11 @@
       font-family:var(--font-mono); font-size:10px; letter-spacing:1.3px; line-height:2; text-transform:uppercase; }
     .dossier h2 { margin:0; font-size:17px; font-weight:680; line-height:1.25; overflow-wrap:anywhere; }
     .dossier .sub { margin:6px 0 0; font-family:var(--font-mono); font-size:9.5px; letter-spacing:1.1px; color:var(--text-secondary); text-transform:uppercase; }
+    .dossier-section { margin-top:13px; }
+    .dossier-section-head { display:flex; align-items:center; gap:8px; margin:0 0 7px; }
+    .dossier-section-head span { font-family:var(--font-mono); font-size:8px; letter-spacing:1.2px; color:var(--accent); }
+    .dossier-section-head h3 { margin:0; font-family:var(--font-mono); font-size:10px; font-weight:650;
+      letter-spacing:1.1px; color:var(--text-secondary); text-transform:uppercase; }
     .readout { display:grid; grid-template-columns:1fr 1fr; gap:1px; margin:12px 0;
       background:var(--glass-border); border:1px solid var(--glass-border); border-radius:9px; overflow:hidden; }
     .readout div { background:rgba(10,10,16,.92); padding:8px 10px; }
@@ -183,10 +188,23 @@
       background:rgba(255,255,255,.05); border:1px solid var(--glass-border); color:var(--text-secondary);
       max-width:100%; overflow-wrap:anywhere; }
     .restaurant-list { display:grid; gap:5px; margin-top:7px; }
-    .restaurant-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:baseline;
+    .restaurant-row { width:100%; display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:baseline;
       padding:5px 7px; border-radius:6px; background:rgba(255,143,163,.055); border:1px solid rgba(255,143,163,.14); }
     .restaurant-row b { min-width:0; overflow-wrap:anywhere; font-size:11.5px; }
     .restaurant-row span { white-space:nowrap; font-family:var(--font-mono); font-size:8.8px; color:#ff8fa3; }
+    button.restaurant-row { color:inherit; font:inherit; text-align:left; cursor:pointer; transition:border-color .15s,background .15s,transform .15s; }
+    button.restaurant-row:hover, button.restaurant-row:focus-visible { outline:none; border-color:#ff8fa3;
+      background:rgba(255,143,163,.12); transform:translateX(2px); }
+    .restaurant-row.nofix { opacity:.62; border-style:dashed; }
+    .restaurant-more { margin-top:6px; }
+    .restaurant-more summary { cursor:pointer; font-family:var(--font-mono); font-size:9px; color:#ff8fa3;
+      padding:5px 2px; list-style-position:inside; }
+    .place-action { width:100%; display:flex; justify-content:space-between; gap:12px; align-items:center;
+      border:1px solid rgba(0,212,255,.24); border-radius:7px; padding:8px 9px; color:inherit;
+      background:rgba(0,212,255,.065); cursor:pointer; text-align:left; }
+    .place-action:hover, .place-action:focus-visible { outline:none; border-color:var(--accent); background:var(--accent-dim); }
+    .place-action b { display:block; font-size:12px; overflow-wrap:anywhere; }
+    .place-action span { font-family:var(--font-mono); font-size:8.5px; color:var(--accent); white-space:nowrap; }
     .reasons { margin:10px 0 0; padding-left:16px; font-size:12.2px; line-height:1.6; color:var(--text-secondary); }
     .reasons li { margin-bottom:4px; }
     .warnbox { margin-top:9px; padding:8px 10px; border-radius:8px; background:rgba(255,180,84,.09);
@@ -1217,6 +1235,13 @@ function layer(kind, tagText, title, body, prov) {
   </div>`;
 }
 
+function dossierSection(kicker, title, body) {
+  return `<section class="dossier-section">
+    <div class="dossier-section-head"><span>${escapeHtml(kicker)}</span><h3>${escapeHtml(title)}</h3></div>
+    ${body}
+  </section>`;
+}
+
 function locationLayer(candidate) {
   const l = candidate.location;
   if (l && l.status === 'verified') {
@@ -1254,6 +1279,21 @@ function commuteLayer(candidate) {
     return layer('pending', 'not requested', 'Commute', 'No workplace given, so no route was checked.');
   }
   return layer('pending', 'pending', 'Commute', 'Not yet checked against a real routing provider.');
+}
+
+function workplaceLayer() {
+  if (!state.workplace || !Number.isFinite(state.workplace.latitude) || !Number.isFinite(state.workplace.longitude)) {
+    return '';
+  }
+  const name = state.workplace.label || 'Selected workplace';
+  const control = `<button type="button" class="place-action chip-click"
+    data-amenity="workplace" data-name="${escapeHtml(name)}"
+    data-lat="${state.workplace.latitude}" data-lon="${state.workplace.longitude}"
+    title="Fly God's Eye to ${escapeHtml(name)}">
+      <b>${escapeHtml(name)}</b><span>VIEW ON MAP →</span>
+    </button>`;
+  return layer('verified', 'mapped', 'Workplace', control,
+    'Position recovered from the verified routing request; select to inspect the surrounding map');
 }
 
 /* ---------- amenity focus ----------
@@ -1333,12 +1373,25 @@ function restaurantsLayer(candidate) {
   const restaurants = candidate.restaurants || {};
   const items = restaurants.items || restaurants.places || [];
   if (restaurants.status === 'verified') {
-    const rows = items.slice(0, 10).map(item => {
+    const restaurantRow = item => {
       const rating = Number.isFinite(item.rating) ? ` · ${item.rating.toFixed(1)} provider rating` : '';
-      return `<div class="restaurant-row"><b>${escapeHtml(item.name)}</b>` +
-        `<span>${escapeHtml(String(item.straight_line_distance_m))}m*${escapeHtml(rating)}</span></div>`;
-    }).join('');
-    const more = items.length > 10 ? `<span class="prov">+${items.length - 10} more points in the Food layer</span>` : '';
+      const distance = Number.isFinite(item.straight_line_distance_m)
+        ? `${Math.round(item.straight_line_distance_m)}m*` : 'distance unknown';
+      const contents = `<b>${escapeHtml(item.name)}</b><span>${escapeHtml(distance)}${escapeHtml(rating)}</span>`;
+      if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) {
+        return `<div class="restaurant-row nofix" title="No coordinates in the source, so this restaurant cannot be shown on the map">${contents}</div>`;
+      }
+      return `<button type="button" class="restaurant-row chip-click"
+        data-amenity="food" data-name="${escapeHtml(item.name)}"
+        data-lat="${item.latitude}" data-lon="${item.longitude}"
+        data-distance="${escapeHtml(String(item.straight_line_distance_m ?? ''))}"
+        title="Show ${escapeHtml(item.name)} on the map — ${escapeHtml(distance.replace('*',''))} in a straight line from this property">${contents}</button>`;
+    };
+    const primaryRows = items.slice(0, 10).map(restaurantRow).join('');
+    const remainingRows = items.slice(10).map(restaurantRow).join('');
+    const more = remainingRows
+      ? `<details class="restaurant-more"><summary>Show ${items.length - 10} more mapped restaurants</summary><div class="restaurant-list">${remainingRows}</div></details>`
+      : '';
     const ranking = restaurants.ranking_semantics === 'provider_rating'
       ? 'ranked by the provider rating'
       : 'nearest named food places; not a quality ranking';
@@ -1347,7 +1400,7 @@ function restaurantsLayer(candidate) {
     const vintage = restaurants.data_vintage
       ? ` · countrywide snapshot ${checkedAt(restaurants.data_vintage).replace(' · checked ', '')}` : '';
     return layer('verified', `${items.length} sourced`, 'Restaurants',
-      rows ? `<div class="restaurant-list">${rows}</div>${more}` : 'No named food places found in the search radius.',
+      primaryRows ? `<div class="restaurant-list">${primaryRows}</div>${more}` : 'No named food places found in the search radius.',
       `${restaurants.attribution || restaurants.provider || 'places provider'}${checkedAt(restaurants.checked_at)}` +
       `${vintage} · ${ranking} · *straight-line distance, not walking time${stale}`);
   }
@@ -1445,17 +1498,18 @@ function renderDossier() {
       <div><b>${escapeHtml(String(rent.evidence_count))}</b><span>signed-rent records</span></div>
       <div><b>${escapeHtml(rent.latest_contract_month || 'unresolved')}</b><span>latest evidence</span></div>
     </div>
-    ${layer('verified', 'historical', 'Fair rent',
-      `${money(rent.fair_rent_low)}–${money(rent.fair_rent_high)} from signed-rent underwriting. Not a live listing price.`,
-      'packaged URA signed-rent evidence')}
-    ${filterEvaluationBlock(candidate)}
-    ${locationLayer(candidate)}
-    ${commuteLayer(candidate)}
-    ${nearbyLayer(candidate)}
-    ${restaurantsLayer(candidate)}
-    ${availabilityLayer(candidate)}
-    <ul class="reasons">${(candidate.reasons || []).map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>
-    ${(candidate.warnings || []).length ? `<div class="warnbox">Check: ${candidate.warnings.map(escapeHtml).join(' · ')}</div>` : ''}
+    ${dossierSection('01', 'Rental evidence',
+      layer('verified', 'historical', 'Fair rent',
+        `${money(rent.fair_rent_low)}–${money(rent.fair_rent_high)} from signed-rent underwriting. Not a live listing price.`,
+        'packaged URA signed-rent evidence') +
+      filterEvaluationBlock(candidate) + availabilityLayer(candidate))}
+    ${dossierSection('02', 'Map and commute',
+      locationLayer(candidate) + workplaceLayer() + commuteLayer(candidate))}
+    ${dossierSection('03', 'What is nearby',
+      nearbyLayer(candidate) + restaurantsLayer(candidate))}
+    ${dossierSection('04', 'Why it fits',
+      `<ul class="reasons">${(candidate.reasons || []).map(reason => `<li>${escapeHtml(reason)}</li>`).join('')}</ul>` +
+      ((candidate.warnings || []).length ? `<div class="warnbox">Check: ${candidate.warnings.map(escapeHtml).join(' · ')}</div>` : ''))}
   </div>`;
 }
 
