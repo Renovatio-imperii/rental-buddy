@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import json
 import mimetypes
+import os
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -57,6 +58,16 @@ class RentalBuddyHandler(BaseHTTPRequestHandler):
                 return
             if parsed.path == "/api/health":
                 self._send_json({"status": "ok", "rental_data": database_stats(), "board_revision": load_board()["revision"]})
+                return
+            if parsed.path == "/api/config":
+                # Browser-side map credentials come from the environment, never the
+                # repository. Google's 3D Tiles are fetched by the browser, so the
+                # key is necessarily visible to it: restrict it by HTTP referrer.
+                key = os.getenv("GOOGLE_MAPS_API_KEY", "").strip()
+                self._send_json({
+                    "google_maps_api_key": key,
+                    "photorealistic_3d": bool(key),
+                })
                 return
             if parsed.path == "/api/board":
                 self._send_json(load_board())
