@@ -255,6 +255,8 @@
       <div><span class="k">SECTOR</span> SINGAPORE</div>
       <div><span class="k">SCENE</span> <span id="hud-scene">STANDBY</span></div>
       <div><span class="k">IMAGERY</span> <span id="hud-imagery">—</span></div>
+      <div><span class="k">TERRAIN</span> <span id="hud-terrain">—</span></div>
+      <div><span class="k">BUILDINGS</span> <span id="hud-buildings">—</span></div>
     </div>
     <div class="hud-corner hud-tr">
       <div><span class="k">PROPERTIES</span> <span id="hud-contacts">0</span></div>
@@ -422,6 +424,7 @@ async function buildScene() {
   scene.postRender.addEventListener(updateCameraHud);
   scene.canvas.addEventListener('pointerdown', () => setOrbit(false));
 
+  document.querySelector('#hud-terrain').textContent = await attachTerrain();
   await attachPhotorealistic();
 
   sceneReady = true;
@@ -430,6 +433,114 @@ async function buildScene() {
 }
 
 const camera = () => viewer.camera;
+
+/* Keyless global elevation (Re:Earth quantized-mesh, CC BY 4.0). Without it the
+   globe is a flat ellipsoid; with it the ground has real relief. Failure is
+   silent and simply leaves the flat provider in place. */
+async function attachTerrain() {
+  try {
+    viewer.terrainProvider = await Cesium.CesiumTerrainProvider.fromUrl(
+      'https://terrain.reearth.land/cesium-mesh/ellipsoid'
+    );
+    return 'REEARTH MESH';
+  } catch {
+    return 'FLAT ELLIPSOID';
+  }
+}
+
+/* ---------- real OSM buildings ----------
+   Footprints come from OpenStreetMap via Overpass and are extruded to the
+   height OSM actually records: `height` in metres, or `building:levels` times a
+   3.2 m storey. A footprint with neither is drawn flat, never given an invented
+   height, and counted separately so the HUD can say how much of the skyline is
+   real. */
+const STOREY_METRES = 3.2;
+let buildingEntities = [];
+let buildingKey = null;
+let buildingBusy = false;
+
+function clearBuildings() {
+  for (const entity of buildingEntities) viewer.entities.remove(entity);
+  buildingEntities = [];
+}
+
+// Taller massing reads brighter, the way a sensor render separates height.
+function bandFor(metres) {
+  if (metres >= 120) return '#5fe3f5';
+  if (metres >= 70) return '#2bb6cc';
+  if (metres >= 35) return '#1a7f95';
+  if (metres >= 15) return '#125c6e';
+  return '#0e4351';
+}
+
+function osmHeight(tags) {
+  const raw = parseFloat(String(tags.height || '').replace(/[^\d.]/g, ''));
+  if (Number.isFinite(raw) && raw > 0) return { metres: raw, source: 'height tag' };
+  const levels = parseFloat(tags['building:levels']);
+  if (Number.isFinite(levels) && levels > 0) {
+    return { metres: levels * STOREY_METRES, source: `${levels} levels` };
+  }
+  return null;
+}
+
+async function loadBuildings(lon, lat) {
+  if (!viewer || !sceneReady || buildingBusy) return;
+  const key = `${lon.toFixed(4)},${lat.toFixed(4)}`;
+  if (key === buildingKey) return;
+  buildingBusy = true;
+  const hud = document.querySelector('#hud-buildings');
+  hud.textContent = 'QUERYING OSM…';
+
+  const query = `[out:json][timeout:25];way["building"](around:420,${lat},${lon});out tags geom 220;`;
+  let elements = [];
+  try {
+    const response = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST',
+      body: 'data=' + encodeURIComponent(query),
+    });
+    if (!response.ok) throw new Error('HTTP ' + response.status);
+    elements = (await response.json()).elements || [];
+  } catch (error) {
+    hud.textContent = 'OSM UNAVAILABLE';
+    buildingBusy = false;
+    console.warn('overpass buildings unavailable', error);
+    return;
+  }
+
+  clearBuildings();
+  buildingKey = key;
+  let extruded = 0, flat = 0;
+
+  for (const element of elements) {
+    const ring = element.geometry;
+    if (!Array.isArray(ring) || ring.length < 3) continue;
+    const positions = Cesium.Cartesian3.fromDegreesArray(
+      ring.flatMap(point => [point.lon, point.lat])
+    );
+    const height = osmHeight(element.tags || {});
+    if (height) extruded++; else flat++;
+
+    buildingEntities.push(viewer.entities.add({
+      polygon: {
+        hierarchy: new Cesium.PolygonHierarchy(positions),
+        material: height
+          ? Cesium.Color.fromCssColorString(bandFor(height.metres)).withAlpha(0.58)
+          : Cesium.Color.fromCssColorString('#0b2029').withAlpha(0.3),
+        outline: true,
+        outlineColor: Cesium.Color.fromCssColorString('#4fd8ef').withAlpha(height ? 0.5 : 0.22),
+        extrudedHeight: height ? height.metres : undefined,
+        closeTop: true,
+        perPositionHeight: false,
+      },
+      description: height ? `OSM ${height.source}` : 'OSM footprint, height not recorded',
+    }));
+  }
+
+  hud.textContent = elements.length
+    ? `${extruded} EXTRUDED · ${flat} HEIGHT UNKNOWN`
+    : 'NONE IN RADIUS';
+  buildingBusy = false;
+}
 
 /* Google Photorealistic 3D Tiles, only when the server reports a configured
    key. Without one the scene stays on keyless OSM imagery and says so. */
@@ -458,6 +569,8 @@ async function attachPhotorealistic() {
 }
 
 function clearEntities() {
+  buildingKey = null;
+  clearBuildings();
   for (const entity of contactEntities) viewer.entities.remove(entity);
   contactEntities = [];
 }
@@ -715,6 +828,7 @@ function fitContacts(pitchDegrees, headingDegrees) {
 function flyToContact(index) {
   const target = fixes().find(p => p.i === index);
   if (!viewer || !sceneReady || !target) return;
+  loadBuildings(target.loc.longitude, target.loc.latitude);
   const centre = Cesium.Cartesian3.fromDegrees(target.loc.longitude, target.loc.latitude, 0);
   camera().flyToBoundingSphere(new Cesium.BoundingSphere(centre, 240), {
     duration: 1.8,
