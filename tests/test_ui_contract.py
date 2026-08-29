@@ -76,13 +76,6 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("No ${l.label.toLowerCase()} sourced with coordinates", self.html)
         self.assertIn("UNPLOTTABLE (NO COORDS)", self.html)
 
-    def test_lifestyle_preference_chips(self) -> None:
-        # Definitions are fetched, never restated in the interface.
-        self.assertIn("/api/lifestyle-filters", self.html)
-        self.assertIn("function setPreference", self.html)
-        self.assertIn("params.set(key, String(value))", self.html)
-        self.assertIn("unknown_policy", self.html)
-
     def test_filter_verdicts_explain_unevaluable(self) -> None:
         self.assertIn("function filterEvaluationBlock", self.html)
         self.assertIn("no evidence", self.html)
@@ -292,6 +285,13 @@ class SceneModeTests(unittest.TestCase):
         # Picking a shortlist row is what flies the camera in.
         self.assertIn("function flyToContact", self.html)
 
+    def test_selecting_a_condo_closes_to_two_hundred_metres(self) -> None:
+        # Selecting a building frames the building, not the district around it.
+        self.assertIn("const CONTACT_RANGE = 200;", self.html)
+        self.assertIn(
+            "new Cesium.HeadingPitchRange(camera().heading, Cesium.Math.toRadians(-34), CONTACT_RANGE)",
+            self.html)
+
     def test_camera_navigation_has_no_button_bar(self) -> None:
         # Mouse drag, scroll and right-drag already navigate the scene, and the
         # voice layer will cover the rest, so the flight controls were removed.
@@ -341,19 +341,22 @@ class SceneModeTests(unittest.TestCase):
         # panel are gone, and what replaced them starts closed.
         self.assertNotIn('<div class="prefs"', self.html)
         self.assertIn('<div class="brief" id="brief" hidden>', self.html)
-        self.assertIn('<div class="pref-pop" id="pref-pop" hidden>', self.html)
-        # A class-level display would otherwise defeat the hidden attribute.
-        self.assertIn(".pref-pop[hidden] { display:none; }", self.html)
         # The microphone and the district field live in the search bar itself.
         form = self.html.split('<form class="console" id="search-form">')[1].split("</form>")[0]
         self.assertIn('id="mic-button"', form)
         self.assertIn('name="district"', form)
-        self.assertIn('id="pref-toggle"', form)
 
-    def test_a_narrowing_preference_is_never_out_of_sight(self) -> None:
-        # Preferences moved behind a control, so its label must carry the count.
-        self.assertIn('id="pref-count"', self.html)
-        self.assertIn("prefCount.textContent = prefState.size", self.html)
+    def test_the_console_carries_only_the_visible_search_criteria(self) -> None:
+        # Criteria are set by voice or by the console fields themselves. The
+        # must-have preference popover and the enrichment file loader were
+        # removed, so neither their markup nor their handlers may linger.
+        for gone in ('id="pref-toggle"', 'id="pref-pop"', 'id="pref-count"',
+                     'id="pref-add"', 'id="pref-policy"', 'id="loadfile-btn"',
+                     'id="artifact-input"'):
+            self.assertNotIn(gone, self.html, f"{gone} was removed from the console")
+        for gone in ("prefState", "filterDefinitions", "loadFilterDefinitions",
+                     "artifactInput", "/api/lifestyle-filters"):
+            self.assertNotIn(gone, self.html, f"{gone} is dead script after the removal")
 
     def test_district_is_searchable_and_bounded(self) -> None:
         # District reaches the endpoint as a form field, and the spoken form is

@@ -59,8 +59,8 @@ sets it. The error message is explicitly labelled "Simulated failure for QA evid
   is not 'no listings'"), never as a negative.
 - Availability is `not checked` for every candidate and renders as pending with "This profile is
   not a listing." It can only show verified if a real adapter supplies data.
-- "Load enrichment" renders a CLI enrichment artifact client-side; it validates `schema_version`
-  and reuses the same rendering path as the API.
+- The "Load enrichment" file loader and the "Must have" preference popover were removed once the
+  search criteria all became visible on screen; the console carries only those criteria now.
 
 Reproduce: `python3 -m unittest discover -s tests` (17 checks, including the 9 in
 `tests/test_ui_contract.py`) plus the commands in the task closeout.
