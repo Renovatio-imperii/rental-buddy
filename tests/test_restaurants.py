@@ -123,10 +123,35 @@ class RestaurantAdapterTests(unittest.TestCase):
 
     def test_two_provider_failures_remain_unresolved(self) -> None:
         with mock.patch.dict("os.environ", {}, clear=True), \
-                mock.patch.object(restaurants, "post_json", side_effect=AdapterHTTPError("timeout")):
+                mock.patch.object(restaurants, "post_json", side_effect=AdapterHTTPError("timeout")), \
+                mock.patch.object(restaurants, "_snapshot", return_value={
+                    "status": "unresolved", "provider": "openstreetmap_snapshot",
+                    "reason": "snapshot_not_available",
+                }):
             result = restaurants.nearby_restaurants(1.34458, 103.96354)
         self.assertEqual(result["status"], "unresolved")
         self.assertEqual(result["reason"], "timeout")
+
+    def test_countrywide_snapshot_handles_an_arbitrary_project_coordinate(self) -> None:
+        result = restaurants._snapshot(1.3433968, 103.9628442, 1500, 30)
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["provider"], "openstreetmap_snapshot")
+        self.assertEqual(len(result["payload"]), 30)
+        self.assertEqual(result["ranking_semantics"], "nearest_named_food_places_not_quality_rank")
+        self.assertTrue(all(item["rating"] is None for item in result["payload"]))
+        self.assertTrue(all(item["straight_line_distance_m"] <= 1500 for item in result["payload"]))
+
+    def test_live_failure_uses_the_countrywide_snapshot(self) -> None:
+        failed = {"status": "unresolved", "provider": "overpass_openstreetmap", "reason": "timeout"}
+        snapshot = _provider_result("Snapshot Kitchen")
+        snapshot["provider"] = "openstreetmap_snapshot"
+        with mock.patch.dict("os.environ", {}, clear=True), \
+                mock.patch.object(restaurants, "_overpass", return_value=failed), \
+                mock.patch.object(restaurants, "_snapshot", return_value=snapshot):
+            result = restaurants.nearby_restaurants(1.34458, 103.96354)
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["provider"], "openstreetmap_snapshot")
+        self.assertEqual(result["live_provider_error"], "timeout")
 
 
 class RestaurantStoreTests(unittest.TestCase):

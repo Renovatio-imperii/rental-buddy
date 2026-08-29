@@ -83,6 +83,8 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("straight-line distance, not walking time", lowered)
         self.assertIn("no pins were invented", lowered)
         self.assertIn("cached result shown because refresh failed", lowered)
+        self.assertIn("countrywide snapshot", lowered)
+        self.assertIn("osm snap", lowered)
         self.assertNotIn("best restaurants", lowered)
 
     def test_mobile_breakpoints_present(self) -> None:

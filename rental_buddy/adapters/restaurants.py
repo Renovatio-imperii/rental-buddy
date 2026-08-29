@@ -10,11 +10,15 @@ from __future__ import annotations
 
 import math
 import os
+import json
+import sqlite3
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlencode
 
 from .base import unresolved, verified
 from .http import AdapterHTTPError, get_json, post_json
+from ..config import restaurant_snapshot_path
 
 FOURSQUARE_ENDPOINT = "https://places-api.foursquare.com/places/search"
 OVERPASS_ENDPOINT = "https://overpass-api.de/api/interpreter"
@@ -22,6 +26,7 @@ OVERPASS_FALLBACK_ENDPOINT = "https://overpass.private.coffee/api/interpreter"
 OVERPASS_ENDPOINTS = (OVERPASS_ENDPOINT, OVERPASS_FALLBACK_ENDPOINT)
 FOURSQUARE_PROVIDER = "foursquare_places"
 OVERPASS_PROVIDER = "overpass_openstreetmap"
+SNAPSHOT_PROVIDER = "openstreetmap_snapshot"
 FOURSQUARE_API_VERSION = "2025-06-17"
 
 _OVERPASS_QUERY = """
@@ -54,6 +59,21 @@ def nearby_restaurants(
         preferred_error = result.get("reason")
 
     fallback = _overpass(latitude, longitude, radius_m, limit)
+    if fallback.get("status") == "verified":
+        if preferred_error:
+            fallback["preferred_provider"] = FOURSQUARE_PROVIDER
+            fallback["preferred_provider_error"] = preferred_error
+        return fallback
+
+    snapshot = _snapshot(latitude, longitude, radius_m, limit)
+    if snapshot.get("status") == "verified":
+        snapshot["live_provider"] = fallback.get("provider", OVERPASS_PROVIDER)
+        snapshot["live_provider_error"] = fallback.get("reason", "provider_unavailable")
+        if preferred_error:
+            snapshot["preferred_provider"] = FOURSQUARE_PROVIDER
+            snapshot["preferred_provider_error"] = preferred_error
+        return snapshot
+
     if preferred_error:
         fallback["preferred_provider"] = FOURSQUARE_PROVIDER
         fallback["preferred_provider_error"] = preferred_error
@@ -195,6 +215,71 @@ def _overpass(latitude: float, longitude: float, radius_m: int, limit: int) -> d
         distance_semantics="straight_line_only_not_walking_time",
         ranking_semantics="nearest_named_food_places_not_quality_rank",
         attribution="© OpenStreetMap contributors",
+    )
+
+
+def _snapshot(
+    latitude: float,
+    longitude: float,
+    radius_m: int,
+    limit: int,
+    path: Path | None = None,
+) -> dict[str, Any]:
+    """Query the countrywide OSM fallback without preselecting apartment buildings."""
+    database = path or restaurant_snapshot_path()
+    if not database.exists():
+        return unresolved(SNAPSHOT_PROVIDER, "snapshot_not_available")
+    lat_delta = radius_m / 111_320
+    lon_delta = radius_m / (111_320 * max(0.01, math.cos(math.radians(latitude))))
+    try:
+        uri = f"file:{database.resolve().as_posix()}?mode=ro"
+        with sqlite3.connect(uri, uri=True) as connection:
+            rows = connection.execute(
+                "SELECT provider_place_id, name, latitude, longitude, categories_json,"
+                " address, website, source_url FROM food_places"
+                " WHERE latitude BETWEEN ? AND ? AND longitude BETWEEN ? AND ?",
+                (latitude - lat_delta, latitude + lat_delta, longitude - lon_delta, longitude + lon_delta),
+            ).fetchall()
+            metadata = dict(connection.execute("SELECT key, value FROM metadata"))
+    except (sqlite3.Error, OSError) as exc:
+        return unresolved(SNAPSHOT_PROVIDER, f"snapshot_{type(exc).__name__}")
+
+    items = []
+    for row in rows:
+        distance = round(_haversine_m(latitude, longitude, row[2], row[3]))
+        if distance > radius_m:
+            continue
+        try:
+            categories = json.loads(row[4])
+        except (json.JSONDecodeError, TypeError):
+            categories = []
+        items.append({
+            "provider_place_id": row[0],
+            "name": row[1],
+            "latitude": row[2],
+            "longitude": row[3],
+            "straight_line_distance_m": distance,
+            "categories": categories,
+            "address": row[5],
+            "rating": None,
+            "review_count": None,
+            "price_level": None,
+            "website": row[6],
+            "source_url": row[7],
+        })
+    items.sort(key=lambda item: (item["straight_line_distance_m"], item["name"].casefold()))
+    return verified(
+        SNAPSHOT_PROVIDER,
+        f"{database.name}#food_places",
+        _dedupe(items, limit),
+        search_radius_m=radius_m,
+        requested_limit=limit,
+        distance_semantics="straight_line_only_not_walking_time",
+        ranking_semantics="nearest_named_food_places_not_quality_rank",
+        attribution=metadata.get("attribution", "© OpenStreetMap contributors"),
+        data_vintage=metadata.get("built_at"),
+        snapshot_source=metadata.get("source_endpoint"),
+        snapshot_scope="all_named_food_places_within_singapore",
     )
 
 

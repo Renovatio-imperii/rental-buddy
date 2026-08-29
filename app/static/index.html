@@ -579,7 +579,8 @@ function renderRestaurantHud() {
   const r = candidate.restaurants || {};
   if (r.status === 'loading') { el.textContent = 'ACQUIRING…'; return; }
   if (r.status === 'verified') {
-    const source = r.provider === 'foursquare_places' ? 'FOURSQUARE' : 'OSM';
+    const source = r.provider === 'foursquare_places' ? 'FOURSQUARE'
+      : r.provider === 'openstreetmap_snapshot' ? 'OSM SNAP' : 'OSM';
     el.textContent = `● ${restaurantPoints(candidate).length} (${source}) · ${String(r.cache_state || 'LIVE').toUpperCase()}`;
     return;
   }
@@ -814,9 +815,10 @@ function restaurantsLayer(c) {
       ? 'ranked by the provider rating'
       : 'nearest named food places; not a quality ranking';
     const stale = r.cache_state === 'stale' ? ' · cached result shown because refresh failed' : '';
+    const vintage = r.data_vintage ? ` · countrywide snapshot ${checkedAt(r.data_vintage).replace(' · checked ', '')}` : '';
     return layer('verified', `${(r.items || []).length} sourced`, 'Restaurants',
       rows ? `<div class="restaurant-list">${rows}</div>${more}` : 'No named food places found in the search radius.',
-      `${r.attribution || r.provider || 'places provider'}${checkedAt(r.checked_at)} · ${ranking} · *straight-line distance, not walking time${stale}`);
+      `${r.attribution || r.provider || 'places provider'}${checkedAt(r.checked_at)}${vintage} · ${ranking} · *straight-line distance, not walking time${stale}`);
   }
   if (r.status === 'loading') {
     return layer('pending', 'acquiring', 'Restaurants',
