@@ -1425,8 +1425,10 @@ function schoolsLayer(candidate) {
   if (schools.status === 'verified') {
     const rows = items.slice(0, 10).map(item => {
       const category = String(item.category || item.kind || 'education institution').replace(/_/g, ' ');
-      const address = [item.address, item.postal_code ? `Singapore ${item.postal_code}` : '']
-        .filter(Boolean).join(' · ');
+      const sourceAddress = String(item.address || '');
+      const postcode = String(item.postal_code || '');
+      const address = postcode && !sourceAddress.includes(postcode)
+        ? `${sourceAddress} · Singapore ${postcode}` : sourceAddress;
       return `<div class="restaurant-row"><b>${escapeHtml(item.name)}</b>` +
         `<span>${escapeHtml(category)} · ${escapeHtml(address)} · ${escapeHtml(String(item.straight_line_distance_m))}m*</span></div>`;
     }).join('');

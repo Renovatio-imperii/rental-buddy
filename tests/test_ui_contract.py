@@ -123,6 +123,7 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("straight-line distance, not walking or travel time", lowered)
         self.assertIn("operational status not checked", lowered)
         self.assertIn("no locations were invented", lowered)
+        self.assertIn("!sourceAddress.includes(postcode)", self.html)
         self.assertNotIn("best schools", lowered)
 
     def test_mobile_breakpoints_present(self) -> None:
