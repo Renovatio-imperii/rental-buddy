@@ -195,6 +195,12 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("!sourceAddress.includes(postcode)", self.html)
         self.assertNotIn("best schools", lowered)
 
+    def test_school_dossier_is_compact_and_not_duplicated(self) -> None:
+        self.assertNotIn("amenityGroup('school', 'Schools'", self.html)
+        self.assertIn("items.slice(0, 5).map(schoolRow)", self.html)
+        self.assertIn("Show ${items.length - 5} more schools", self.html)
+        self.assertIn('class="school-row chip-click"', self.html)
+
     def test_mobile_breakpoints_present(self) -> None:
         self.assertIn("@media (max-width:900px)", self.html)
         self.assertIn("@media (max-width:560px)", self.html)

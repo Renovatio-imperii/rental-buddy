@@ -239,6 +239,17 @@
     .restaurant-more { margin-top:6px; }
     .restaurant-more summary { cursor:pointer; font-family:var(--font-mono); font-size:9px; color:#ff8fa3;
       padding:5px 2px; list-style-position:inside; }
+    .school-list { display:grid; gap:5px; margin-top:7px; }
+    .school-row { width:100%; display:grid; gap:2px; padding:6px 7px; border-radius:6px;
+      background:rgba(122,167,255,.055); border:1px solid rgba(122,167,255,.16); }
+    .school-row b { min-width:0; overflow-wrap:anywhere; font-size:11.5px; }
+    .school-row span { font-family:var(--font-mono); font-size:8.6px; line-height:1.4; color:#7aa7ff; overflow-wrap:anywhere; }
+    button.school-row { color:inherit; font:inherit; text-align:left; cursor:pointer; transition:border-color .15s,background .15s,transform .15s; }
+    button.school-row:hover, button.school-row:focus-visible { outline:none; border-color:#7aa7ff;
+      background:rgba(122,167,255,.12); transform:translateX(2px); }
+    .school-more { margin-top:6px; }
+    .school-more summary { cursor:pointer; font-family:var(--font-mono); font-size:9px; color:#7aa7ff;
+      padding:5px 2px; list-style-position:inside; }
     .place-action { width:100%; display:flex; justify-content:space-between; gap:12px; align-items:center;
       border:1px solid rgba(0,212,255,.24); border-radius:7px; padding:8px 9px; color:inherit;
       background:rgba(0,212,255,.065); cursor:pointer; text-align:left; }
@@ -1477,7 +1488,6 @@ function nearbyLayer(candidate) {
       ${amenityGroup('bus', 'Bus stops', 'bus_stops', n.bus_stops)}
       ${amenityGroup('mrt', 'MRT stations', 'mrt_stations', n.mrt_stations)}
       ${amenityGroup('grocery', 'Groceries', 'groceries', n.groceries)}
-      ${amenityGroup('school', 'Schools', 'schools', n.schools)}
     </div>`;
     const busProvenance = n.bus_stops_provider ? ` · bus stops: ${n.bus_stops_provider} (official codes)` : '';
     return layer('verified', 'verified', 'Nearby', body,
@@ -1495,19 +1505,27 @@ function schoolsLayer(candidate) {
   const schools = candidate.schools || {};
   const items = schools.items || [];
   if (schools.status === 'verified') {
-    const rows = items.slice(0, 10).map(item => {
+    const schoolRow = item => {
       const category = String(item.category || item.kind || 'education institution').replace(/_/g, ' ');
       const sourceAddress = String(item.address || '');
       const postcode = String(item.postal_code || '');
       const address = postcode && !sourceAddress.includes(postcode)
         ? `${sourceAddress} · Singapore ${postcode}` : sourceAddress;
-      return `<div class="restaurant-row"><b>${escapeHtml(item.name)}</b>` +
-        `<span>${escapeHtml(category)} · ${escapeHtml(address)} · ${escapeHtml(String(item.straight_line_distance_m))}m*</span></div>`;
-    }).join('');
-    const more = items.length > 10
-      ? `<span class="prov">+${items.length - 10} more points in the Schools layer</span>` : '';
+      const detail = `${category} · ${address} · ${item.straight_line_distance_m}m*`;
+      if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) {
+        return `<div class="school-row"><b>${escapeHtml(item.name)}</b><span>${escapeHtml(detail)}</span></div>`;
+      }
+      return `<button type="button" class="school-row chip-click" data-amenity="schools"
+        data-name="${escapeHtml(item.name)}" data-lat="${item.latitude}" data-lon="${item.longitude}"
+        data-distance="${escapeHtml(String(item.straight_line_distance_m ?? ''))}">
+        <b>${escapeHtml(item.name)}</b><span>${escapeHtml(detail)}</span></button>`;
+    };
+    const primaryRows = items.slice(0, 5).map(schoolRow).join('');
+    const remainingRows = items.slice(5).map(schoolRow).join('');
+    const more = remainingRows
+      ? `<details class="school-more"><summary>Show ${items.length - 5} more schools</summary><div class="school-list">${remainingRows}</div></details>` : '';
     return layer('verified', `${items.length} sourced`, 'Schools & education',
-      rows ? `<div class="restaurant-list">${rows}</div>${more}` : 'No education locations found in the search radius.',
+      primaryRows ? `<div class="school-list">${primaryRows}</div>${more}` : 'No education locations found in the search radius.',
       `${schools.provider || 'education location dataset'}${checkedAt(schools.dataset_checked_at || schools.checked_at)}` +
       ` · nearest sourced institutions, not a quality, admission, or catchment ranking` +
       ` · operational status not checked · *straight-line distance, not walking or travel time`);
