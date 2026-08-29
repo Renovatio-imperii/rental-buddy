@@ -64,6 +64,8 @@ def nearby_amenities(latitude: float, longitude: float, radius_m: int = 800) -> 
             continue
         entry = {
             "name": tags.get("name") or tags.get("ref") or "(unnamed)",
+            "latitude": float(lat),
+            "longitude": float(lon),
             "straight_line_distance_m": round(_haversine_m(latitude, longitude, float(lat), float(lon))),
             "osm_id": f"{element.get('type')}/{element.get('id')}",
         }

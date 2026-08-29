@@ -126,6 +126,8 @@ def bus_stops_near(
                 "name": stop["name"],
                 "bus_stop_code": stop["code"],
                 "road": stop.get("road"),
+                "latitude": stop["latitude"],
+                "longitude": stop["longitude"],
                 "straight_line_distance_m": round(distance),
             })
     nearby.sort(key=lambda stop: stop["straight_line_distance_m"])

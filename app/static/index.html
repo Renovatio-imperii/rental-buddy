@@ -248,6 +248,7 @@
     <div class="hud-corner hud-bl">
       <div><span class="k">CURSOR</span> <span id="hud-cursor">—</span></div>
       <div><span class="k">SCALE</span> <span id="hud-scale">—</span></div>
+      <div><span class="k">TRANSIT</span> <span id="hud-transit">—</span></div>
     </div>
     <div class="hud-corner hud-br">
       <div><span class="k">TRACK</span> <span id="hud-track">NONE</span></div>
@@ -444,9 +445,77 @@ function draw() {
   drawTiles(w, h);
   drawGraticule(w, h, false);
   drawLinks();
+  drawTransit(w, h);
   drawWorkplace();
   drawContacts();
   drawScaleBar(w, h);
+}
+
+/* ---------- public transport layer ----------
+   Plots only sourced stops/stations that carry real coordinates from the
+   enrichment run (LTA DataMall bus stops, OSM MRT stations). Drawn for the
+   tracked contact only — at city scale every cluster sits on its building.
+   Entries without coordinates are counted as unplottable, never guessed. */
+function transitPoints(c) {
+  const n = c.nearby || {};
+  if (n.status !== 'verified') return { bus: [], mrt: [], skipped: 0 };
+  const hasFix = it => Number.isFinite(it.latitude) && Number.isFinite(it.longitude);
+  const busAll = n.bus_stops || [], mrtAll = n.mrt_stations || [];
+  const bus = busAll.filter(hasFix), mrt = mrtAll.filter(hasFix);
+  return { bus, mrt, skipped: busAll.length + mrtAll.length - bus.length - mrt.length };
+}
+
+function drawTransit(w, h) {
+  if (state.tracked === null) return;
+  const p = fixes().find(f => f.i === state.tracked);
+  if (!p) return;
+  const { bus, mrt, skipped } = transitPoints(p.c);
+  if (!bus.length && !mrt.length && !skipped) return;
+
+  ctx.save();
+  ctx.font = '8px ui-monospace,monospace';
+  for (const stop of bus) {
+    const [x, y] = toPx(stop.longitude, stop.latitude);
+    ctx.fillStyle = '#38e08b';
+    ctx.fillRect(x - 2.5, y - 2.5, 5, 5);
+    ctx.strokeStyle = 'rgba(5,5,10,.9)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x - 2.5, y - 2.5, 5, 5);
+  }
+  const nearestBus = bus[0];
+  if (nearestBus) {
+    const [x, y] = toPx(nearestBus.longitude, nearestBus.latitude);
+    ctx.fillStyle = 'rgba(56,224,139,.85)';
+    ctx.fillText(`BUS ${nearestBus.bus_stop_code || ''}`.trim(), x + 6, y + 3);
+  }
+  for (const station of mrt) {
+    const [x, y] = toPx(station.longitude, station.latitude);
+    ctx.fillStyle = '#c792ea';
+    ctx.beginPath();
+    ctx.moveTo(x, y - 4.5); ctx.lineTo(x + 4.5, y); ctx.lineTo(x, y + 4.5); ctx.lineTo(x - 4.5, y);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(5,5,10,.9)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = 'rgba(199,146,234,.9)';
+    ctx.fillText(`MRT ${String(station.name).toUpperCase()}`, x + 7, y + 3);
+  }
+
+  ctx.restore();
+}
+
+/* The legend lives in the HUD (the floating rails cover the plot's corners). */
+function renderTransitHud() {
+  const el = document.querySelector('#hud-transit');
+  const p = state.tracked === null ? null : fixes().find(f => f.i === state.tracked);
+  if (!p) { el.textContent = '—'; return; }
+  const { bus, mrt, skipped } = transitPoints(p.c);
+  if (!bus.length && !mrt.length && !skipped) { el.textContent = 'NONE SOURCED'; return; }
+  const n = p.c.nearby || {};
+  const busSrc = n.bus_stops_provider === 'lta_datamall' ? 'LTA' : 'OSM';
+  const parts = [];
+  if (bus.length) parts.push(`▪ ${bus.length} BUS (${busSrc})`);
+  if (mrt.length) parts.push(`◆ ${mrt.length} MRT (OSM)`);
+  if (skipped) parts.push(`${skipped} UNPLOTTABLE (NO COORDS)`);
+  el.textContent = parts.join(' · ') + ' · POSITIONS, NOT ROUTES';
 }
 
 function drawTiles(w, h) {
@@ -651,8 +720,9 @@ function nearbyLayer(c) {
       }
     }
     const body = chips.length ? `<div class="chips">${chips.join('')}</div>` : 'No amenities found in the search radius.';
+    const busProv = n.bus_stops_provider ? ` · bus stops: ${n.bus_stops_provider} (official codes)` : '';
     return layer('verified', 'verified', 'Nearby', body,
-      `${n.provider || 'map provider'}${checkedAt(n.checked_at)} · *straight-line distance, not travel time`);
+      `${n.provider || 'map provider'}${busProv}${checkedAt(n.checked_at)} · *straight-line distance, not travel time`);
   }
   if (n.status === 'unresolved') {
     return layer('unresolved', 'unresolved', 'Nearby',
@@ -759,6 +829,7 @@ function track(i) {
   document.querySelector('#hud-track').textContent = state.tracked === null ? 'NONE' : tagOf(state.tracked);
   renderContacts();
   renderDossier();
+  renderTransitHud();
   draw();
 }
 
@@ -833,6 +904,7 @@ function clearPlot() {
   state.workplace = null;
   state.tracked = null;
   document.querySelector('#hud-track').textContent = 'NONE';
+  document.querySelector('#hud-transit').textContent = '—';
   contactsEl.innerHTML = '';
   computeView();
   renderContacts();

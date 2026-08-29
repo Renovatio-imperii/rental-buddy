@@ -62,6 +62,12 @@ class UiContractTests(unittest.TestCase):
         self.assertIn("escapeHtml(candidate.building)", self.html)
         self.assertIn("escapeHtml(reason)", self.html)
 
+    def test_transit_layer_plots_only_real_coordinates(self) -> None:
+        self.assertIn("function drawTransit", self.html)
+        self.assertIn("Number.isFinite(it.latitude) && Number.isFinite(it.longitude)", self.html)
+        self.assertIn("UNPLOTTABLE (NO COORDS)", self.html)
+        self.assertIn("POSITIONS, NOT ROUTES", self.html)
+
     def test_mobile_breakpoints_present(self) -> None:
         self.assertIn("@media (max-width:900px)", self.html)
         self.assertIn("@media (max-width:560px)", self.html)

@@ -131,6 +131,8 @@ class AmenitiesTests(unittest.TestCase):
         self.assertEqual(result["distance_semantics"], "straight_line_only_not_commute")
         stops = result["payload"]["bus_stops"]
         self.assertEqual([s["name"] for s in stops], ["Near Stop", "Far Stop"])
+        self.assertAlmostEqual(stops[0]["latitude"], 1.3001)
+        self.assertAlmostEqual(stops[0]["longitude"], 103.7801)
         self.assertEqual(result["payload"]["mrt_stations"][0]["name"], "Test MRT")
         self.assertEqual(result["payload"]["groceries"][0]["name"], "Test Mart")
         self.assertEqual(result["payload"]["schools"][0]["name"], "Test Primary")
@@ -199,6 +201,8 @@ class LtaDatamallTests(unittest.TestCase):
             self.assertEqual(result["status"], "verified")
             names = [stop["name"] for stop in result["payload"]["bus_stops"]]
             self.assertEqual(names, ["Near Stop", "Mid Stop"])
+            self.assertAlmostEqual(result["payload"]["bus_stops"][0]["latitude"], 1.3001)
+            self.assertAlmostEqual(result["payload"]["bus_stops"][0]["longitude"], 103.7801)
             self.assertEqual(result["distance_semantics"], "straight_line_only_not_commute")
             self.assertEqual(result["dataset_fetched_at"], "2026-08-29T04:00:00+00:00")
 
