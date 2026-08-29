@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://rental-buddy.local/contracts/voice-brief.schema.json",
+  "title": "Rental Buddy Voice Command",
+  "description": "A proposed command derived from a spoken brief. It is a proposal, never an action: the interface must show it and take a visible confirmation before any search runs or the map moves. Every field is either something the speaker actually said or an explicit unresolved state.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "request_id",
+    "transcript",
+    "intents",
+    "rental_filters",
+    "needs_confirmation",
+    "ambiguities",
+    "unread"
+  ],
+  "properties": {
+    "schema_version": { "const": "rental-buddy-voice-1.0" },
+    "request_id": {
+      "type": "string",
+      "description": "Opaque per-utterance id. Correlates UI, server, and Nosana timing without carrying audio or identity."
+    },
+    "transcript": {
+      "type": "string",
+      "description": "Exactly what the speech service returned. Never edited, never synthesised, and treated as untrusted text when rendered."
+    },
+    "transcription": {
+      "type": "object",
+      "description": "Provenance of the transcript, in the same shape every other live adapter uses.",
+      "required": ["status", "provider"],
+      "properties": {
+        "status": { "enum": ["verified", "unresolved"] },
+        "provider": { "type": "string" },
+        "source": { "type": "string" },
+        "model": { "type": "string" },
+        "checked_at": { "type": "string" },
+        "reason": { "type": "string" },
+        "deployment_id": { "type": ["string", "null"] },
+        "latency_ms": { "type": ["integer", "null"] },
+        "audio_duration_seconds": { "type": ["number", "null"] }
+      }
+    },
+    "intents": {
+      "type": "array",
+      "description": "Closed enum. An utterance may carry more than one, e.g. focus a building and show what is nearby.",
+      "items": {
+        "enum": [
+          "set_rental_brief",
+          "focus_building",
+          "show_nearby",
+          "explain_selection",
+          "cancel"
+        ]
+      }
+    },
+    "building_query": {
+      "type": ["string", "null"],
+      "description": "The building name as spoken, before resolution."
+    },
+    "building_matches": {
+      "type": "array",
+      "description": "Canonical projects the query resolved to, from the packaged rental database. Zero matches must not move the map; more than one must be offered as a choice rather than picked silently.",
+      "items": {
+        "type": "object",
+        "required": ["project", "normalized_project"],
+        "properties": {
+          "project": { "type": "string" },
+          "normalized_project": { "type": "string" },
+          "district": { "type": ["string", "null"] },
+          "match": { "enum": ["exact", "prefix", "token"] }
+        }
+      }
+    },
+    "amenity_layers": {
+      "type": "array",
+      "description": "Known map layers only. A layer the interface does not have is reported in `unread`, never invented.",
+      "items": { "enum": ["transit", "rail", "grocery", "restaurant", "fitness", "school"] }
+    },
+    "radius_m": { "type": ["integer", "null"], "minimum": 100, "maximum": 5000 },
+    "rental_filters": {
+      "type": "object",
+      "description": "The same five parameters the typed console submits. A parameter the speaker did not state stays null and the form keeps its existing value.",
+      "required": [
+        "monthly_budget",
+        "minimum_sqft",
+        "bedrooms",
+        "workplace",
+        "maximum_commute_minutes"
+      ],
+      "properties": {
+        "monthly_budget": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "minimum_sqft": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+        "bedrooms": { "type": ["integer", "null"], "minimum": 0 },
+        "workplace": { "type": ["string", "null"] },
+        "maximum_commute_minutes": { "type": ["integer", "null"], "minimum": 1 }
+      },
+      "additionalProperties": false
+    },
+    "needs_confirmation": {
+      "const": true,
+      "description": "Always true. There is no path from speech to a search or a map move that skips the confirmation step."
+    },
+    "ambiguities": {
+      "type": "array",
+      "description": "Anything the parser could not settle: an unknown building, several matches, or a value outside the accepted range.",
+      "items": {
+        "type": "object",
+        "required": ["field", "reason"],
+        "properties": {
+          "field": { "type": "string" },
+          "reason": { "type": "string" },
+          "spoken": { "type": "string" }
+        }
+      }
+    },
+    "unread": {
+      "type": "string",
+      "description": "The part of the transcript no rule claimed, shown back to the speaker rather than discarded, so nothing is silently dropped."
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,282 @@
+"""Offline tests for the Nosana speech adapter and the spoken-brief interpreter.
+
+Every HTTP boundary is mocked. These tests never call Nosana, so they never
+spend credits, and they must keep passing on a laptop with no endpoint
+configured at all.
+"""
+
+from __future__ import annotations
+
+import io
+import json
+import unittest
+import urllib.error
+from unittest import mock
+
+from rental_buddy import voice
+from rental_buddy.adapters import nosana_voice
+
+ENDPOINT_ENV = {"NOSANA_STT_ENDPOINT": "https://node.example.nos.ci"}
+AUDIO = b"\x1aE\xdf\xa3" + b"\x00" * 4096  # Plausible webm-sized payload.
+
+
+class _Response(io.BytesIO):
+    """Minimal stand-in for the object urlopen yields inside a with-block."""
+
+    status = 200
+
+    def __enter__(self) -> "_Response":
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        return None
+
+
+def _json_response(payload: dict, status: int = 200) -> _Response:
+    response = _Response(json.dumps(payload).encode("utf-8"))
+    response.status = status
+    return response
+
+
+class TranscriptionTests(unittest.TestCase):
+    def test_no_endpoint_is_unresolved_not_a_guess(self) -> None:
+        with mock.patch.dict("os.environ", {"NOSANA_STT_ENDPOINT": ""}, clear=False):
+            result = nosana_voice.transcribe(AUDIO)
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "missing_endpoint")
+        self.assertNotIn("payload", result)
+
+    def test_successful_transcription_keeps_provenance(self) -> None:
+        with mock.patch.dict("os.environ", ENDPOINT_ENV, clear=False), \
+             mock.patch("urllib.request.urlopen",
+                        return_value=_json_response({"text": " two bedrooms near Raffles Place ",
+                                                     "language": "en"})):
+            result = nosana_voice.transcribe(AUDIO, "audio/webm", request_id="req-1")
+        self.assertEqual(result["status"], "verified")
+        self.assertEqual(result["provider"], "nosana")
+        self.assertEqual(result["payload"], "two bedrooms near Raffles Place")
+        self.assertEqual(result["request_id"], "req-1")
+        self.assertIn("checked_at", result)
+        self.assertIsInstance(result["latency_ms"], int)
+
+    def test_result_never_carries_the_recording(self) -> None:
+        with mock.patch.dict("os.environ", ENDPOINT_ENV, clear=False), \
+             mock.patch("urllib.request.urlopen", return_value=_json_response({"text": "hello"})):
+            result = nosana_voice.transcribe(AUDIO)
+        self.assertNotIn(AUDIO, json.dumps(result, default=str).encode("utf-8"))
+
+    def test_service_answering_with_nothing_stays_unresolved(self) -> None:
+        with mock.patch.dict("os.environ", ENDPOINT_ENV, clear=False), \
+             mock.patch("urllib.request.urlopen", return_value=_json_response({"text": "   "})):
+            result = nosana_voice.transcribe(AUDIO)
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "empty_transcript")
+
+    def test_warming_deployment_is_distinguishable_from_failure(self) -> None:
+        error = urllib.error.HTTPError("url", 503, "Service Unavailable", {}, None)
+        with mock.patch.dict("os.environ", ENDPOINT_ENV, clear=False), \
+             mock.patch("urllib.request.urlopen", side_effect=error):
+            result = nosana_voice.transcribe(AUDIO)
+        self.assertEqual(result["reason"], "service_warming_up")
+
+    def test_timeout_is_reported_honestly(self) -> None:
+        with mock.patch.dict("os.environ", ENDPOINT_ENV, clear=False), \
+             mock.patch("urllib.request.urlopen", side_effect=TimeoutError()):
+            result = nosana_voice.transcribe(AUDIO)
+        self.assertEqual(result["status"], "unresolved")
+        self.assertEqual(result["reason"], "timeout")
+
+    def test_oversized_and_silent_clips_never_reach_the_gpu(self) -> None:
+        with mock.patch.dict("os.environ", ENDPOINT_ENV, clear=False), \
+             mock.patch("urllib.request.urlopen") as urlopen:
+            too_large = nosana_voice.transcribe(b"0" * (nosana_voice.MAX_AUDIO_BYTES + 1))
+            too_short = nosana_voice.transcribe(b"0" * 10)
+            wrong_type = nosana_voice.transcribe(AUDIO, "video/mp4")
+        self.assertEqual(too_large["reason"], "audio_too_large")
+        self.assertEqual(too_short["reason"], "audio_too_short")
+        self.assertEqual(wrong_type["reason"], "unsupported_audio_type")
+        urlopen.assert_not_called()
+
+    def test_multipart_body_carries_the_audio_and_the_model(self) -> None:
+        body, content_type = nosana_voice._multipart(AUDIO, "audio/webm", "utterance.webm")
+        self.assertIn("multipart/form-data; boundary=", content_type)
+        self.assertIn(AUDIO, body)
+        self.assertIn(b'name="model"', body)
+        self.assertIn(b'filename="utterance.webm"', body)
+        self.assertTrue(body.rstrip().endswith(b"--"))
+
+    def test_management_api_key_is_never_sent_to_the_service(self) -> None:
+        captured: dict[str, object] = {}
+
+        def capture(request, timeout=None):  # noqa: ANN001
+            captured["headers"] = dict(request.header_items())
+            return _json_response({"text": "hello"})
+
+        environment = {**ENDPOINT_ENV, "NOSANA_API_KEY": "secret-management-key"}
+        with mock.patch.dict("os.environ", environment, clear=False), \
+             mock.patch("urllib.request.urlopen", side_effect=capture):
+            nosana_voice.transcribe(AUDIO)
+        self.assertNotIn(
+            "secret-management-key",
+            json.dumps(captured.get("headers", {}), default=str),
+        )
+
+
+class HealthTests(unittest.TestCase):
+    def test_unconfigured_health_reports_not_configured(self) -> None:
+        with mock.patch.dict("os.environ", {"NOSANA_STT_ENDPOINT": ""}, clear=False):
+            result = nosana_voice.health()
+        self.assertEqual(result["status"], "unresolved")
+        self.assertFalse(result["configured"])
+
+    def test_healthy_deployment_is_verified(self) -> None:
+        with mock.patch.dict("os.environ", ENDPOINT_ENV, clear=False), \
+             mock.patch("urllib.request.urlopen", return_value=_json_response({"ok": True})):
+            result = nosana_voice.health()
+        self.assertEqual(result["status"], "verified")
+        self.assertTrue(result["configured"])
+
+    def test_unreachable_deployment_is_not_reported_healthy(self) -> None:
+        with mock.patch.dict("os.environ", ENDPOINT_ENV, clear=False), \
+             mock.patch("urllib.request.urlopen",
+                        side_effect=urllib.error.URLError("no route")):
+            result = nosana_voice.health()
+        self.assertEqual(result["status"], "unresolved")
+        self.assertTrue(result["configured"])
+
+
+class SpokenNumberTests(unittest.TestCase):
+    def test_number_words_become_digits(self) -> None:
+        cases = {
+            "thirty-five hundred": "3500",
+            "three thousand five hundred": "3500",
+            "six hundred": "600",
+            "twenty": "20",
+            "two": "2",
+            "one thousand": "1000",
+        }
+        for spoken, expected in cases.items():
+            with self.subTest(spoken=spoken):
+                self.assertEqual(voice._spoken_numbers_to_digits(spoken).strip(), expected)
+
+    def test_building_names_keep_their_words(self) -> None:
+        # The rewrite is only applied to the numeric copy; the interpreter reads
+        # names from the original transcript.
+        command = voice.interpret("go to Marina One Residences")
+        self.assertEqual(command["building_query"], "Marina One Residences")
+
+
+class RentalBriefTests(unittest.TestCase):
+    def test_dictated_brief_fills_the_console_parameters(self) -> None:
+        command = voice.interpret(
+            "My budget is thirty-five hundred dollars, I need at least six hundred "
+            "square feet near SGInnovate, under twenty minutes"
+        )
+        self.assertIn("set_rental_brief", command["intents"])
+        self.assertEqual(command["rental_filters"], {
+            "monthly_budget": 3500,
+            "minimum_sqft": 600,
+            "bedrooms": None,
+            "workplace": "SGInnovate",
+            "maximum_commute_minutes": 20,
+        })
+
+    def test_typed_style_brief_matches_the_same_parameters(self) -> None:
+        command = voice.interpret("S$3,500, at least 600 sqft, 2 bed near SGInnovate, 20 min")
+        filters = command["rental_filters"]
+        self.assertEqual(filters["monthly_budget"], 3500)
+        self.assertEqual(filters["minimum_sqft"], 600)
+        self.assertEqual(filters["bedrooms"], 2)
+        self.assertEqual(filters["workplace"], "SGInnovate")
+        self.assertEqual(filters["maximum_commute_minutes"], 20)
+
+    def test_a_parameter_not_spoken_is_left_unset(self) -> None:
+        command = voice.interpret("two bedrooms please")
+        self.assertEqual(command["rental_filters"]["bedrooms"], 2)
+        self.assertIsNone(command["rental_filters"]["monthly_budget"])
+        self.assertIsNone(command["rental_filters"]["workplace"])
+
+    def test_size_is_not_mistaken_for_budget(self) -> None:
+        command = voice.interpret("at least six hundred square feet")
+        self.assertEqual(command["rental_filters"]["minimum_sqft"], 600)
+        self.assertIsNone(command["rental_filters"]["monthly_budget"])
+
+    def test_silence_produces_no_filters_and_no_intents(self) -> None:
+        command = voice.interpret("")
+        self.assertEqual(command["intents"], [])
+        self.assertTrue(all(value is None for value in command["rental_filters"].values()))
+
+
+class MapCommandTests(unittest.TestCase):
+    def test_building_and_amenities_in_one_utterance(self) -> None:
+        command = voice.interpret(
+            "Go to Marina One Residences and show groceries and gyms within one kilometre"
+        )
+        self.assertIn("focus_building", command["intents"])
+        self.assertIn("show_nearby", command["intents"])
+        self.assertEqual(command["building_query"], "Marina One Residences")
+        self.assertEqual(
+            [match["normalized_project"] for match in command["building_matches"]],
+            ["MARINA ONE RESIDENCES"],
+        )
+        self.assertEqual(sorted(command["amenity_layers"]), ["fitness", "grocery"])
+        self.assertEqual(command["radius_m"], 1000)
+
+    def test_unknown_building_yields_no_match_and_an_ambiguity(self) -> None:
+        command = voice.interpret("Take me to Nonexistent Gardens Residences")
+        self.assertEqual(command["building_matches"], [])
+        self.assertTrue(
+            any(item["reason"] == "no_match_in_rental_database" for item in command["ambiguities"])
+        )
+
+    def test_several_matches_are_offered_rather_than_chosen(self) -> None:
+        command = voice.interpret("show me Keppel Bay")
+        self.assertGreater(len(command["building_matches"]), 1)
+        self.assertTrue(
+            any(item["reason"] == "several_matches" for item in command["ambiguities"])
+        )
+
+    def test_amenity_request_alone_is_not_read_as_a_building(self) -> None:
+        command = voice.interpret("show me the restaurants nearby")
+        self.assertIsNone(command["building_query"])
+        self.assertEqual(command["amenity_layers"], ["restaurant"])
+        self.assertNotIn("focus_building", command["intents"])
+
+    def test_spoken_connector_reaches_a_symbol_in_the_database(self) -> None:
+        # The database stores "THE SAIL @ MARINA BAY"; nobody says "at sign".
+        command = voice.interpret("Show me The Sail at Marina Bay and nearby MRT and restaurants")
+        self.assertEqual(
+            [match["project"] for match in command["building_matches"]],
+            ["THE SAIL @ MARINA BAY"],
+        )
+        self.assertEqual(sorted(command["amenity_layers"]), ["rail", "restaurant"])
+        self.assertEqual(command["ambiguities"], [])
+
+    def test_unread_is_readable_after_a_dictated_brief(self) -> None:
+        command = voice.interpret(
+            "My budget is thirty-five hundred dollars, I need at least six hundred "
+            "square feet near SGInnovate, under twenty minutes"
+        )
+        # Everything in that sentence is accounted for by a rule, so there is
+        # nothing to report back; earlier the number rewrite glued words
+        # together and left debris like "3500dollars" here.
+        self.assertEqual(command["unread"], "")
+
+    def test_cancel_is_recognised(self) -> None:
+        self.assertIn("cancel", voice.interpret("cancel that")["intents"])
+
+    def test_every_command_requires_confirmation(self) -> None:
+        for utterance in ("go to Marina One Residences", "budget 4000", "show me gyms"):
+            with self.subTest(utterance=utterance):
+                command = voice.interpret(utterance)
+                self.assertTrue(command["needs_confirmation"])
+                self.assertEqual(command["schema_version"], "rental-buddy-voice-1.0")
+
+    def test_unknown_amenity_is_not_forced_into_a_known_layer(self) -> None:
+        command = voice.interpret("show me the swimming pools nearby")
+        self.assertEqual(command["amenity_layers"], [])
+        self.assertIn("swimming", command["unread"])
+
+
+if __name__ == "__main__":
+    unittest.main()
