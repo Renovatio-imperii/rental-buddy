@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>Rental Buddy — God's Eye</title>
+  <title>Rental Buddy</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/cesium/1.132.0/Widgets/widgets.css">
   <style>
     :root {
@@ -235,12 +235,12 @@
 <div class="shell">
 
   <div class="topbar">
-    <span class="brand">RENTAL BUDDY <b>// GOD'S EYE</b></span>
-    <span class="tele"><span class="dot" id="link-dot"></span><span id="link-text">LINK …</span></span>
-    <span class="tele">EST <b id="tele-estimates">—</b></span>
-    <span class="tele">PROJECTS <b id="tele-projects">—</b></span>
-    <span class="tele">LATEST EVIDENCE <b id="tele-latest">—</b></span>
-    <span class="tele">BOARD REV <b id="tele-board">—</b></span>
+    <span class="brand">RENTAL BUDDY</span>
+    <span class="tele"><span class="dot" id="link-dot" title="Connection to the Rental Buddy service"></span><span id="link-text" hidden></span></span>
+    <span class="tele"><b id="tele-estimates">—</b> rent estimates</span>
+    <span class="tele"><b id="tele-projects">—</b> buildings covered</span>
+    <span class="tele">signed rents through <b id="tele-latest">—</b></span>
+    <span class="tele" id="tele-board" hidden></span>
     <span class="spacer"></span>
     <span class="tele">OPERATOR <b>JASPER</b> · P-2</span>
     <span class="tele" id="tele-clock">—</span>
@@ -257,7 +257,7 @@
       <div><span class="k">IMAGERY</span> <span id="hud-imagery">—</span></div>
     </div>
     <div class="hud-corner hud-tr">
-      <div><span class="k">CONTACTS</span> <span id="hud-contacts">0</span></div>
+      <div><span class="k">PROPERTIES</span> <span id="hud-contacts">0</span></div>
       <div><span class="k">POS FIX</span> <span id="hud-fix">0</span></div>
       <div><span class="k">NO FIX</span> <span id="hud-nofix">0</span></div>
     </div>
@@ -274,7 +274,7 @@
     <div class="plot-note" id="plot-note"></div>
 
     <div class="controls">
-      <button class="ctl" type="button" id="ctl-fit">Fit contacts</button>
+      <button class="ctl" type="button" id="ctl-fit">Fit shortlist</button>
       <button class="ctl" type="button" id="ctl-tilt">Tilt</button>
       <button class="ctl ctl-orbit" type="button" id="ctl-orbit">Orbit</button>
       <div class="ctl-sep"></div>
@@ -284,7 +284,7 @@
   </div>
 
     <aside class="rail rail-left">
-      <div class="rail-head"><span>Contacts</span><span class="count" id="contacts-count">—</span></div>
+      <div class="rail-head"><span>Shortlist</span><span class="count" id="contacts-count">—</span></div>
       <div class="rail-body" id="contacts"></div>
     </aside>
 
@@ -375,7 +375,7 @@ async function buildScene() {
   if (typeof Cesium === 'undefined') {
     sceneState('ENGINE UNAVAILABLE', true);
     plotNote.innerHTML = `<div class="big">3D engine unavailable</div>
-      <div class="small">CesiumJS could not be loaded from the CDN. The contact roster and evidence dossiers still work.</div>`;
+      <div class="small">CesiumJS could not be loaded from the CDN. The property shortlist and evidence dossiers still work.</div>`;
     return;
   }
   sceneState('BOOTING…');
@@ -391,6 +391,7 @@ async function buildScene() {
           maximumLevel: 19,
         })
       ),
+      // Flat to start; real elevation is swapped in below once it resolves.
       terrainProvider: new Cesium.EllipsoidTerrainProvider(),
       baseLayerPicker: false, geocoder: false, homeButton: false, sceneModePicker: false,
       navigationHelpButton: false, animation: false, timeline: false, fullscreenButton: false,
@@ -845,7 +846,7 @@ function pips(candidate) {
 
 function renderContacts() {
   const list = state.candidates;
-  document.querySelector('#contacts-count').textContent = list.length ? `${list.length} TRACKED` : '—';
+  document.querySelector('#contacts-count').textContent = list.length ? `${list.length} PROPERTIES` : '—';
   if (!list.length) { contactsEl.innerHTML = ''; return; }
 
   contactsEl.innerHTML = list.map((candidate, i) => {
@@ -877,7 +878,7 @@ function renderDossier() {
   const i = state.tracked;
   if (i === null || !state.candidates[i]) {
     document.querySelector('#dossier-id').textContent = '—';
-    dossierEl.innerHTML = '<div class="dossier-empty">No contact tracked<br>Select a contact to open its evidence dossier</div>';
+    dossierEl.innerHTML = '<div class="dossier-empty">No property selected<br>Select a property to open its evidence dossier</div>';
     return;
   }
   const candidate = state.candidates[i];
@@ -925,10 +926,10 @@ function renderPlotNote() {
   document.querySelector('#hud-nofix').textContent = total - fixed;
 
   if (!total) {
-    plotNote.innerHTML = `<div class="big">No contacts</div>
+    plotNote.innerHTML = `<div class="big">No properties</div>
       <div class="small">Set a budget and size, then <b>Acquire</b> to screen the packaged signed-rent model.</div>`;
   } else if (!fixed) {
-    plotNote.innerHTML = `<div class="big">No position fix — ${total} contact${total > 1 ? 's' : ''} unplaced</div>
+    plotNote.innerHTML = `<div class="big">No position fix — ${total} ${total > 1 ? 'properties' : 'property'} unplaced</div>
       <div class="small">Nothing is placed in the scene without a real geocode. Run the enrichment lane, then <b>Load enrichment</b> to place verified positions.</div>`;
   } else {
     plotNote.innerHTML = '';
@@ -1071,21 +1072,28 @@ function clock() {
 setInterval(clock, 1000);
 clock();
 
+/* "2026-07" reads like a version string; render it as "Jul 2026". */
+function humanMonth(value) {
+  const m = String(value || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m) return value;
+  const t = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
+  return t.toLocaleString('en-SG', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+}
+
 async function health() {
-  const dot = document.querySelector('#link-dot'), text = document.querySelector('#link-text');
+  const dot = document.querySelector('#link-dot');
   try {
     const response = await fetch('/api/health');
     const h = await response.json();
     dot.className = 'dot live';
-    text.textContent = 'LINK LIVE';
+    dot.title = 'Connected to the Rental Buddy service';
     const stats = h.rental_data || {};
     if (stats.estimate_rows != null) document.querySelector('#tele-estimates').textContent = Number(stats.estimate_rows).toLocaleString();
     if (stats.projects != null) document.querySelector('#tele-projects').textContent = Number(stats.projects).toLocaleString();
-    if (stats.latest_contract_month) document.querySelector('#tele-latest').textContent = stats.latest_contract_month;
-    if (h.board_revision != null) document.querySelector('#tele-board').textContent = h.board_revision;
+    if (stats.latest_contract_month) document.querySelector('#tele-latest').textContent = humanMonth(stats.latest_contract_month);
   } catch {
     dot.className = 'dot down';
-    text.textContent = 'LINK DOWN';
+    dot.title = 'Cannot reach the Rental Buddy service';
   }
 }
 health();
