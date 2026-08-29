@@ -1,25 +1,25 @@
 {
   "schema_version": "1.0.0",
   "project_id": "rental-buddy-hacksprint-2026",
-  "revision": 2,
-  "updated_at": "2026-08-28T23:00:00+08:00",
+  "revision": 3,
+  "updated_at": "2026-08-29T03:34:39.758810+00:00",
   "project": {
     "name": "Rental Buddy",
     "mission": "Help a Singapore renter find evidence-backed building and unit profiles that fit their budget, space needs, workplace commute, and daily-life preferences.",
-    "phase": "setup",
+    "phase": "building",
     "timezone": "Asia/Singapore",
     "integration_branch": "main",
     "demo_freeze_at": "2026-08-29T16:15:00+08:00"
   },
   "coordinator": {
     "provider": "daytona",
-    "base_url": "http://localhost:8000",
-    "status": "planned",
-    "sandbox_id": null,
+    "base_url": "https://8000-9d13a08c-cea9-4bc6-abc6-26ab0edb6f01.proxy.daytona.work",
+    "status": "online",
+    "sandbox_id": "9d13a08c-cea9-4bc6-abc6-26ab0edb6f01",
     "last_snapshot_at": null
   },
   "repository": {
-    "url": "https://example.invalid/rental-buddy-replace-at-kickoff",
+    "url": "ssh://MMmVqK5d96CXzCjcQCnvKtcM0vxRFbdd@ssh.app.daytona.io/home/daytona/repos/rental-buddy.git",
     "default_branch": "main",
     "integration_branch": "main",
     "demo_commit": null
@@ -55,37 +55,33 @@
   "participants": [
     {
       "id": "participant-1",
-      "display_name": "Team member 1 - replace at kickoff",
-      "capabilities": ["lead", "integration", "data", "demo"],
-      "machine_ids": ["participant-1-laptop"],
-      "status": "offline",
+      "display_name": "Bryce",
+      "capabilities": [
+        "lead",
+        "integration",
+        "data",
+        "demo"
+      ],
+      "machine_ids": [
+        "participant-1-laptop"
+      ],
+      "status": "online",
       "active_task_id": null,
       "last_seen_at": null
     },
     {
       "id": "participant-2",
-      "display_name": "Team member 2 - replace at kickoff",
-      "capabilities": ["research", "sponsor_integration", "backend", "qa"],
-      "machine_ids": ["participant-2-laptop"],
-      "status": "offline",
-      "active_task_id": null,
-      "last_seen_at": null
-    },
-    {
-      "id": "participant-3",
-      "display_name": "Team member 3 - replace at kickoff",
-      "capabilities": ["frontend", "product", "demo", "qa"],
-      "machine_ids": ["participant-3-laptop"],
-      "status": "offline",
-      "active_task_id": null,
-      "last_seen_at": null
-    },
-    {
-      "id": "participant-4",
-      "display_name": "Optional team member 4 - remove if absent",
-      "capabilities": ["daytona", "graph", "integration", "presentation"],
-      "machine_ids": ["participant-4-laptop"],
-      "status": "offline",
+      "display_name": "Jasper",
+      "capabilities": [
+        "research",
+        "sponsor_integration",
+        "backend",
+        "qa"
+      ],
+      "machine_ids": [
+        "participant-2-laptop"
+      ],
+      "status": "online",
       "active_task_id": null,
       "last_seen_at": null
     }
@@ -97,8 +93,14 @@
       "why": "Every teammate needs one clean source of product context, rental evidence, shared contracts, and operating rules.",
       "priority": 1,
       "status": "integrated",
-      "risk_tags": ["shared_contract", "source_truth"],
-      "requested_capabilities": ["lead", "data"],
+      "risk_tags": [
+        "shared_contract",
+        "source_truth"
+      ],
+      "requested_capabilities": [
+        "lead",
+        "data"
+      ],
       "owner_participant_id": null,
       "builder_participant_id": null,
       "reviewer_participant_id": null,
@@ -106,15 +108,29 @@
       "dependencies": [],
       "conflicts_with": [],
       "scope": {
-        "in": ["Package the rental data, read-only search engine, result contract, harness, and team documentation."],
-        "out": ["No claim of live listing availability or verified commute time."],
-        "write_paths": ["rental_buddy/", "data/", "contracts/", "docs/", "harness/"]
+        "in": [
+          "Package the rental data, read-only search engine, result contract, harness, and team documentation."
+        ],
+        "out": [
+          "No claim of live listing availability or verified commute time."
+        ],
+        "write_paths": [
+          "rental_buddy/",
+          "data/",
+          "contracts/",
+          "docs/",
+          "harness/"
+        ]
       },
       "acceptance_criteria": [
         "A S$3,500 and 600 sqft search returns evidence-backed building/unit profiles.",
         "Historical rent, live availability, and commute states are separated."
       ],
-      "forbidden_outputs": ["Fabricated listings", "Fabricated travel times", "Investment-product language"],
+      "forbidden_outputs": [
+        "Fabricated listings",
+        "Fabricated travel times",
+        "Investment-product language"
+      ],
       "claim": null,
       "attempt": 1,
       "handoff_count": 0,
@@ -123,13 +139,27 @@
       "result_commit": null,
       "integration_commit": null,
       "gates": [
-        {"id": "foundation-search", "name": "Core rental query returns valid output", "required": true, "status": "passing", "evidence_artifact_id": null},
-        {"id": "foundation-honesty", "name": "Unverified live fields remain explicit", "required": true, "status": "passing", "evidence_artifact_id": null}
+        {
+          "id": "foundation-search",
+          "name": "Core rental query returns valid output",
+          "required": true,
+          "status": "passing",
+          "evidence_artifact_id": null
+        },
+        {
+          "id": "foundation-honesty",
+          "name": "Unverified live fields remain explicit",
+          "required": true,
+          "status": "passing",
+          "evidence_artifact_id": null
+        }
       ],
       "blockers": [],
       "latest_result": {
         "summary": "Portable baseline packaged from the refreshed rental underwriting database with role-specific prompts for three core participants and an optional fourth presentation/Daytona participant.",
-        "risks": ["Location and current listing adapters are not connected yet."],
+        "risks": [
+          "Location and current listing adapters are not connected yet."
+        ],
         "artifact_ids": [],
         "updated_at": "2026-08-28T23:00:00+08:00"
       },
@@ -142,25 +172,46 @@
       "why": "The rent estimates already exist, but the renter-facing ranking must balance accuracy, recency, space, rent PSF, and budget safety.",
       "priority": 1,
       "status": "ready",
-      "risk_tags": ["source_truth", "customer_facing"],
-      "requested_capabilities": ["data", "backend", "qa"],
+      "risk_tags": [
+        "source_truth",
+        "customer_facing"
+      ],
+      "requested_capabilities": [
+        "data",
+        "backend",
+        "qa"
+      ],
       "owner_participant_id": null,
       "builder_participant_id": null,
       "reviewer_participant_id": null,
       "integrator_participant_id": null,
-      "dependencies": ["task-portable-foundation"],
+      "dependencies": [
+        "task-portable-foundation"
+      ],
       "conflicts_with": [],
       "scope": {
-        "in": ["Test representative budgets and sizes, inspect evidence, tune ranking, and add regression fixtures."],
-        "out": ["Do not change source databases or add investment-return logic."],
-        "write_paths": ["rental_buddy/engine.py", "tests/", "artifacts/rental-validation/"]
+        "in": [
+          "Test representative budgets and sizes, inspect evidence, tune ranking, and add regression fixtures."
+        ],
+        "out": [
+          "Do not change source databases or add investment-return logic."
+        ],
+        "write_paths": [
+          "rental_buddy/engine.py",
+          "tests/",
+          "artifacts/rental-validation/"
+        ]
       },
       "acceptance_criteria": [
         "Representative searches return plausible recent candidates.",
         "Ranking explanations match the structured evidence.",
         "Old or thin evidence is penalized or visibly caveated."
       ],
-      "forbidden_outputs": ["Unexplained magic score", "Asking rent presented as signed rent", "Hidden low-confidence evidence"],
+      "forbidden_outputs": [
+        "Unexplained magic score",
+        "Asking rent presented as signed rent",
+        "Hidden low-confidence evidence"
+      ],
       "claim": null,
       "attempt": 0,
       "handoff_count": 0,
@@ -169,8 +220,20 @@
       "result_commit": null,
       "integration_commit": null,
       "gates": [
-        {"id": "rental-tests", "name": "Rental search regression tests", "required": true, "status": "pending", "evidence_artifact_id": null},
-        {"id": "rental-peer-review", "name": "Independent evidence review", "required": true, "status": "pending", "evidence_artifact_id": null}
+        {
+          "id": "rental-tests",
+          "name": "Rental search regression tests",
+          "required": true,
+          "status": "pending",
+          "evidence_artifact_id": null
+        },
+        {
+          "id": "rental-peer-review",
+          "name": "Independent evidence review",
+          "required": true,
+          "status": "pending",
+          "evidence_artifact_id": null
+        }
       ],
       "blockers": [],
       "latest_result": null,
@@ -183,25 +246,46 @@
       "why": "Rental Buddy becomes useful when historical rent candidates are filtered by the renter's real journey and daily-life needs.",
       "priority": 1,
       "status": "ready",
-      "risk_tags": ["sponsor_integration", "source_truth"],
-      "requested_capabilities": ["research", "backend", "sponsor_integration"],
+      "risk_tags": [
+        "sponsor_integration",
+        "source_truth"
+      ],
+      "requested_capabilities": [
+        "research",
+        "backend",
+        "sponsor_integration"
+      ],
       "owner_participant_id": null,
       "builder_participant_id": null,
       "reviewer_participant_id": null,
       "integrator_participant_id": null,
-      "dependencies": ["task-portable-foundation"],
+      "dependencies": [
+        "task-portable-foundation"
+      ],
       "conflicts_with": [],
       "scope": {
-        "in": ["Geocode shortlisted buildings, calculate commute, enrich transit and amenities, and connect Oxylabs with source timestamps."],
-        "out": ["Do not scrape disallowed targets or invent unavailable fields."],
-        "write_paths": ["rental_buddy/adapters/", "artifacts/enrichment/", "tests/test_adapters.py"]
+        "in": [
+          "Geocode shortlisted buildings, calculate commute, enrich transit and amenities, and connect Oxylabs with source timestamps."
+        ],
+        "out": [
+          "Do not scrape disallowed targets or invent unavailable fields."
+        ],
+        "write_paths": [
+          "rental_buddy/adapters/",
+          "artifacts/enrichment/",
+          "tests/test_adapters.py"
+        ]
       },
       "acceptance_criteria": [
         "At least three demo candidates receive sourced location enrichment.",
         "A real routing result can enforce the commute limit.",
         "Oxylabs usage is demonstrated with source and retrieval evidence."
       ],
-      "forbidden_outputs": ["Straight-line distance labelled commute time", "Blocked request labelled no result", "Secret in logs or commits"],
+      "forbidden_outputs": [
+        "Straight-line distance labelled commute time",
+        "Blocked request labelled no result",
+        "Secret in logs or commits"
+      ],
       "claim": null,
       "attempt": 0,
       "handoff_count": 0,
@@ -210,8 +294,20 @@
       "result_commit": null,
       "integration_commit": null,
       "gates": [
-        {"id": "routing-proof", "name": "Real commute calculation proof", "required": true, "status": "pending", "evidence_artifact_id": null},
-        {"id": "oxylabs-proof", "name": "Real Oxylabs request proof", "required": true, "status": "pending", "evidence_artifact_id": null}
+        {
+          "id": "routing-proof",
+          "name": "Real commute calculation proof",
+          "required": true,
+          "status": "pending",
+          "evidence_artifact_id": null
+        },
+        {
+          "id": "oxylabs-proof",
+          "name": "Real Oxylabs request proof",
+          "required": true,
+          "status": "pending",
+          "evidence_artifact_id": null
+        }
       ],
       "blockers": [],
       "latest_result": null,
@@ -224,25 +320,46 @@
       "why": "Judges need to understand the user problem and see a fast, clear answer rather than raw database rows.",
       "priority": 1,
       "status": "ready",
-      "risk_tags": ["customer_facing", "shared_contract"],
-      "requested_capabilities": ["frontend", "product", "demo"],
+      "risk_tags": [
+        "customer_facing",
+        "shared_contract"
+      ],
+      "requested_capabilities": [
+        "frontend",
+        "product",
+        "demo"
+      ],
       "owner_participant_id": null,
       "builder_participant_id": null,
       "reviewer_participant_id": null,
       "integrator_participant_id": null,
-      "dependencies": ["task-portable-foundation"],
+      "dependencies": [
+        "task-portable-foundation"
+      ],
       "conflicts_with": [],
       "scope": {
-        "in": ["Improve the input flow, result cards, evidence explanation, loading/error states, and mobile presentation."],
-        "out": ["Do not alter the result contract without a reviewed contract change."],
-        "write_paths": ["app/", "artifacts/ui/", "tests/test_ui_contract.py"]
+        "in": [
+          "Improve the input flow, result cards, evidence explanation, loading/error states, and mobile presentation."
+        ],
+        "out": [
+          "Do not alter the result contract without a reviewed contract change."
+        ],
+        "write_paths": [
+          "app/",
+          "artifacts/ui/",
+          "tests/test_ui_contract.py"
+        ]
       },
       "acceptance_criteria": [
         "A user can enter budget, minimum size, workplace, and commute preference.",
         "Results clearly distinguish historical estimate, commute, and live availability.",
         "The demo works at desktop and mobile widths."
       ],
-      "forbidden_outputs": ["Fake map", "Fake live availability badge", "Unlabelled recommendation score"],
+      "forbidden_outputs": [
+        "Fake map",
+        "Fake live availability badge",
+        "Unlabelled recommendation score"
+      ],
       "claim": null,
       "attempt": 0,
       "handoff_count": 0,
@@ -251,8 +368,20 @@
       "result_commit": null,
       "integration_commit": null,
       "gates": [
-        {"id": "ui-demo", "name": "Rendered happy-path demo", "required": true, "status": "pending", "evidence_artifact_id": null},
-        {"id": "ui-states", "name": "Loading, empty, and error states", "required": true, "status": "pending", "evidence_artifact_id": null}
+        {
+          "id": "ui-demo",
+          "name": "Rendered happy-path demo",
+          "required": true,
+          "status": "pending",
+          "evidence_artifact_id": null
+        },
+        {
+          "id": "ui-states",
+          "name": "Loading, empty, and error states",
+          "required": true,
+          "status": "pending",
+          "evidence_artifact_id": null
+        }
       ],
       "blockers": [],
       "latest_result": null,
@@ -265,25 +394,49 @@
       "why": "A fourth teammate can keep integration and presentation evidence moving while the three product lanes build; for a three-person team the lead absorbs this scope.",
       "priority": 2,
       "status": "ready",
-      "risk_tags": ["deployment", "sponsor_integration", "customer_facing"],
-      "requested_capabilities": ["daytona", "integration", "presentation", "demo"],
+      "risk_tags": [
+        "deployment",
+        "sponsor_integration",
+        "customer_facing"
+      ],
+      "requested_capabilities": [
+        "daytona",
+        "integration",
+        "presentation",
+        "demo"
+      ],
       "owner_participant_id": null,
       "builder_participant_id": null,
       "reviewer_participant_id": null,
       "integrator_participant_id": null,
-      "dependencies": ["task-portable-foundation"],
+      "dependencies": [
+        "task-portable-foundation"
+      ],
       "conflicts_with": [],
       "scope": {
-        "in": ["Run the coordinator in Daytona, capture sponsor proof, maintain the demo script, and assemble presentation material."],
-        "out": ["Do not claim an integration that cannot be demonstrated."],
-        "write_paths": ["docs/", "artifacts/sponsor-proof/", "scripts/daytona_bootstrap.sh", "harness/state/coordinator-runtime.json"]
+        "in": [
+          "Run the coordinator in Daytona, capture sponsor proof, maintain the demo script, and assemble presentation material."
+        ],
+        "out": [
+          "Do not claim an integration that cannot be demonstrated."
+        ],
+        "write_paths": [
+          "docs/",
+          "artifacts/sponsor-proof/",
+          "scripts/daytona_bootstrap.sh",
+          "harness/state/coordinator-runtime.json"
+        ]
       },
       "acceptance_criteria": [
         "All teammates can read the same coordinator board.",
         "The two-minute story names the problem, evidence, sponsor roles, demo, and limitations.",
         "A cached fallback demo is available."
       ],
-      "forbidden_outputs": ["Sponsor logo without real usage", "Unrehearsed live-only demo", "Secrets in screenshots"],
+      "forbidden_outputs": [
+        "Sponsor logo without real usage",
+        "Unrehearsed live-only demo",
+        "Secrets in screenshots"
+      ],
       "claim": null,
       "attempt": 0,
       "handoff_count": 0,
@@ -292,8 +445,20 @@
       "result_commit": null,
       "integration_commit": null,
       "gates": [
-        {"id": "daytona-proof", "name": "Daytona-hosted service proof", "required": true, "status": "pending", "evidence_artifact_id": null},
-        {"id": "demo-rehearsal", "name": "Timed two-minute rehearsal", "required": true, "status": "pending", "evidence_artifact_id": null}
+        {
+          "id": "daytona-proof",
+          "name": "Daytona-hosted service proof",
+          "required": true,
+          "status": "pending",
+          "evidence_artifact_id": null
+        },
+        {
+          "id": "demo-rehearsal",
+          "name": "Timed two-minute rehearsal",
+          "required": true,
+          "status": "pending",
+          "evidence_artifact_id": null
+        }
       ],
       "blockers": [],
       "latest_result": null,
@@ -306,25 +471,48 @@
       "why": "Passing branches are not demo truth until they are deliberately combined and retested.",
       "priority": 1,
       "status": "backlog",
-      "risk_tags": ["deployment", "customer_facing"],
-      "requested_capabilities": ["lead", "integration", "qa"],
+      "risk_tags": [
+        "deployment",
+        "customer_facing"
+      ],
+      "requested_capabilities": [
+        "lead",
+        "integration",
+        "qa"
+      ],
       "owner_participant_id": null,
       "builder_participant_id": null,
       "reviewer_participant_id": null,
       "integrator_participant_id": null,
-      "dependencies": ["task-rental-engine-validation", "task-location-enrichment", "task-renter-experience"],
+      "dependencies": [
+        "task-rental-engine-validation",
+        "task-location-enrichment",
+        "task-renter-experience"
+      ],
       "conflicts_with": [],
       "scope": {
-        "in": ["Merge accepted work, rerun end-to-end checks, record demo commit, and freeze the presentation path."],
-        "out": ["No unreviewed feature additions after demo freeze."],
-        "write_paths": ["harness/state/project.board.json", "docs/DEMO_GUIDE.md", "artifacts/final/"]
+        "in": [
+          "Merge accepted work, rerun end-to-end checks, record demo commit, and freeze the presentation path."
+        ],
+        "out": [
+          "No unreviewed feature additions after demo freeze."
+        ],
+        "write_paths": [
+          "harness/state/project.board.json",
+          "docs/DEMO_GUIDE.md",
+          "artifacts/final/"
+        ]
       },
       "acceptance_criteria": [
         "One clean checkout starts successfully.",
         "The complete renter brief returns three or four explainable results.",
         "Demo and fallback paths are both verified."
       ],
-      "forbidden_outputs": ["Unmerged passing branch", "Last-minute untested dependency", "Missing sponsor evidence"],
+      "forbidden_outputs": [
+        "Unmerged passing branch",
+        "Last-minute untested dependency",
+        "Missing sponsor evidence"
+      ],
       "claim": null,
       "attempt": 0,
       "handoff_count": 0,
@@ -333,8 +521,20 @@
       "result_commit": null,
       "integration_commit": null,
       "gates": [
-        {"id": "end-to-end", "name": "Final end-to-end demo", "required": true, "status": "pending", "evidence_artifact_id": null},
-        {"id": "fallback", "name": "Offline fallback demo", "required": true, "status": "pending", "evidence_artifact_id": null}
+        {
+          "id": "end-to-end",
+          "name": "Final end-to-end demo",
+          "required": true,
+          "status": "pending",
+          "evidence_artifact_id": null
+        },
+        {
+          "id": "fallback",
+          "name": "Offline fallback demo",
+          "required": true,
+          "status": "pending",
+          "evidence_artifact_id": null
+        }
       ],
       "blockers": [],
       "latest_result": null,
@@ -349,7 +549,10 @@
       "purpose": "Host the shared coordinator and Rental Buddy service, and provide isolated workers for team and agent tasks.",
       "owner_participant_id": null,
       "status": "planned",
-      "task_ids": ["task-demo-sponsor-story", "task-final-integration"],
+      "task_ids": [
+        "task-demo-sponsor-story",
+        "task-final-integration"
+      ],
       "evidence_artifact_ids": [],
       "last_verified_at": null
     },
@@ -359,7 +562,9 @@
       "purpose": "Retrieve fresh public web evidence for shortlisted buildings, amenities, transit context, and current rental signals.",
       "owner_participant_id": null,
       "status": "planned",
-      "task_ids": ["task-location-enrichment"],
+      "task_ids": [
+        "task-location-enrichment"
+      ],
       "evidence_artifact_ids": [],
       "last_verified_at": null
     },
@@ -369,7 +574,9 @@
       "purpose": "Represent explainable relationships among buildings, workplaces, transit, grocery stores, and schools for shortlisted candidates.",
       "owner_participant_id": null,
       "status": "proposed",
-      "task_ids": ["task-location-enrichment"],
+      "task_ids": [
+        "task-location-enrichment"
+      ],
       "evidence_artifact_ids": [],
       "last_verified_at": null
     },
@@ -379,7 +586,9 @@
       "purpose": "Optional inference or explanation worker if it adds a reliable, demonstrable capability after the core product works.",
       "owner_participant_id": null,
       "status": "proposed",
-      "task_ids": ["task-demo-sponsor-story"],
+      "task_ids": [
+        "task-demo-sponsor-story"
+      ],
       "evidence_artifact_ids": [],
       "last_verified_at": null
     }
