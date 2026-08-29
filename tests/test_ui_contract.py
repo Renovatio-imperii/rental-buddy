@@ -149,3 +149,19 @@ class BuildingMassingTests(unittest.TestCase):
         self.assertIn("function dropOwnExtrusions", self.html)
         self.assertIn("dropOwnExtrusions('GOOGLE PHOTOREALISTIC MESH')", self.html)
         self.assertIn("dropOwnExtrusions('CESIUM ION OSM BUILDINGS')", self.html)
+
+
+class SceneModeTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = INDEX.read_text(encoding="utf-8")
+
+    def test_no_3d_source_means_a_flat_map_not_hand_extrusions(self) -> None:
+        self.assertIn("function useFlatView", self.html)
+        self.assertIn("morphTo2D", self.html)
+        self.assertIn("2D MAP · NO 3D SOURCE", self.html)
+        # The extrusion path must bail out when the scene is not 3D.
+        self.assertIn("if (!sceneIs3D) {", self.html)
+
+    def test_3d_only_controls_are_disabled_in_the_flat_view(self) -> None:
+        self.assertIn("Needs a 3D scene; none is available without a 3D building source", self.html)

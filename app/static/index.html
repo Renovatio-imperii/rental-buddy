@@ -517,6 +517,7 @@ const STOREY_METRES = 3.2;
 let buildingEntities = [];
 let googleTileset = null;
 let ionBuildings = null;
+let sceneIs3D = false;
 let buildingKey = null;
 let buildingBusy = false;
 
@@ -549,6 +550,13 @@ async function loadBuildings(lon, lat) {
   if (googleTileset || ionBuildings) {
     document.querySelector('#hud-buildings').textContent =
       googleTileset ? 'GOOGLE PHOTOREALISTIC MESH' : 'CESIUM ION OSM BUILDINGS';
+    return;
+  }
+  // Without a real 3D source the scene is a flat map, and hand-extruded OSM
+  // footprints there are guesswork dressed as a skyline. The 2D view is the
+  // honest fallback, so nothing is massed at all.
+  if (!sceneIs3D) {
+    document.querySelector('#hud-buildings').textContent = '2D MAP · NO 3D SOURCE';
     return;
   }
   const key = `${lon.toFixed(4)},${lat.toFixed(4)}`;
@@ -640,6 +648,7 @@ async function attachPhotorealistic() {
       // and the draped raster would z-fight through it at street level.
       viewer.scene.globe.show = false;
       googleTileset = tileset;
+      sceneIs3D = true;
       // Photogrammetry already contains the real buildings; anything this page
       // extruded itself would sit inside that mesh as duplicate blocks.
       dropOwnExtrusions('GOOGLE PHOTOREALISTIC MESH');
@@ -657,6 +666,7 @@ async function attachPhotorealistic() {
       const buildings = await Cesium.createOsmBuildingsAsync();
       viewer.scene.primitives.add(buildings);
       ionBuildings = buildings;
+      sceneIs3D = true;
       dropOwnExtrusions('CESIUM ION OSM BUILDINGS');
       document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · ION OSM BUILDINGS';
       return;
@@ -665,7 +675,35 @@ async function attachPhotorealistic() {
     }
   }
 
-  document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · NO 3D KEY';
+  // Nothing can supply real buildings, so present a flat map rather than a
+  // 3D scene with nothing three-dimensional in it.
+  useFlatView();
+  document.querySelector('#hud-imagery').textContent = 'ESRI SATELLITE · 2D MAP (NO 3D KEY)';
+}
+
+/* A 2D map: real imagery, real positions, no invented massing. Tilt and orbit
+   are meaningless here, so they are disabled rather than left to do nothing. */
+function useFlatView() {
+  sceneIs3D = false;
+  clearBuildings();
+  buildingKey = null;
+  try {
+    viewer.scene.morphTo2D(0);
+  } catch (error) {
+    console.warn('2D morph unavailable', error);
+  }
+  const hud = document.querySelector('#hud-buildings');
+  if (hud) hud.textContent = '2D MAP · NO 3D SOURCE';
+  const scene = document.querySelector('#hud-scene');
+  if (scene) scene.textContent = '2D MAP';
+  for (const id of ['#ctl-tilt', '#ctl-orbit']) {
+    const control = document.querySelector(id);
+    if (control) {
+      control.disabled = true;
+      control.classList.remove('on');
+      control.title = 'Needs a 3D scene; none is available without a 3D building source';
+    }
+  }
 }
 
 function clearEntities() {
