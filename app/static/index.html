@@ -183,6 +183,10 @@
       border:1px solid rgba(255,180,84,.22); color:var(--warn); font-size:11.5px; line-height:1.5; }
 
     /* ---------- console ---------- */
+    .chip-click { cursor:pointer; font:inherit; text-align:left; transition:border-color .15s,color .15s; }
+    .chip-click:hover { border-color:var(--accent); color:var(--text-primary); }
+    .chip-on { border-color:var(--accent); background:var(--accent-dim); color:var(--text-primary); }
+
     /* ---------- lifestyle preference chips ---------- */
     .prefs { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding:8px 16px;
       border-top:1px solid var(--glass-border); background:rgba(8,8,14,.94);
@@ -308,6 +312,7 @@
     <div class="hud-corner hud-br">
       <div><span class="k">TRACK</span> <span id="hud-track">NONE</span></div>
       <div><span class="k">TRANSIT</span> <span id="hud-transit">—</span></div>
+      <div><span class="k">FOCUS</span> <span id="hud-amenity">—</span></div>
       <div><span class="k">RENT TRUTH</span> HISTORICAL SIGNED</div>
     </div>
 
@@ -902,6 +907,29 @@ function drawTransit() {
     }
   }
 
+  if (focusedAmenity && Number.isFinite(focusedAmenity.latitude)) {
+    contactEntities.push(viewer.entities.add({
+      position: Cesium.Cartesian3.fromDegrees(focusedAmenity.longitude, focusedAmenity.latitude, 0),
+      point: {
+        pixelSize: 17,
+        color: Cesium.Color.TRANSPARENT,
+        outlineColor: Cesium.Color.fromCssColorString('#00d4ff'),
+        outlineWidth: 2,
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+      label: {
+        text: `${String(focusedAmenity.name).toUpperCase()}${Number.isFinite(focusedAmenity.distance) ? ` · ${Math.round(focusedAmenity.distance)} M` : ''}`,
+        font: 'bold 10px ui-monospace, monospace',
+        fillColor: Cesium.Color.fromCssColorString('#00d4ff'),
+        outlineColor: Cesium.Color.fromCssColorString('#04060a'),
+        outlineWidth: 3,
+        style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+        pixelOffset: new Cesium.Cartesian2(0, -20),
+        disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      },
+    }));
+  }
+
   const shown = AMENITY_LAYERS
     .filter(l => layerOn[l.key] && (points[l.key] || []).length)
     .map(l => `${points[l.key].length} ${l.label.toUpperCase()}`);
@@ -1041,13 +1069,64 @@ function commuteLayer(candidate) {
   return layer('pending', 'pending', 'Commute', 'Not yet checked against a real routing provider.');
 }
 
+/* ---------- amenity focus ----------
+   Each sourced amenity is clickable: the camera flies to it and the place is
+   pinned until dismissed. A place without coordinates stays plain text rather
+   than a control that cannot do anything. */
+let focusedAmenity = null;
+
+function amenityChip(label, layerKey, item) {
+  const distance = Number.isFinite(item.straight_line_distance_m)
+    ? `${Math.round(item.straight_line_distance_m)} m*` : 'distance unknown';
+  const detail = [item.bus_stop_code ? `stop ${item.bus_stop_code}` : '', item.road || item.kind || '']
+    .filter(Boolean).join(' · ');
+  const body = `${escapeHtml(label)} · ${escapeHtml(item.name)} · ${escapeHtml(distance)}`;
+  if (!Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) {
+    return `<span class="chip" title="No coordinates in the source, so this cannot be shown on the map">${body}</span>`;
+  }
+  const active = focusedAmenity && focusedAmenity.name === item.name && focusedAmenity.layerKey === layerKey;
+  const title = `Show ${item.name} on the map${detail ? ` (${detail})` : ''} — ${distance.replace('*','')} in a straight line from this property`;
+  return `<button type="button" class="chip chip-click ${active ? 'chip-on' : ''}"
+    data-amenity="${escapeHtml(layerKey)}" data-name="${escapeHtml(item.name)}"
+    data-lat="${item.latitude}" data-lon="${item.longitude}"
+    data-distance="${escapeHtml(String(item.straight_line_distance_m ?? ''))}"
+    title="${escapeHtml(title)}">${body}</button>`;
+}
+
+function focusAmenity(layerKey, name, latitude, longitude, distance) {
+  const same = focusedAmenity && focusedAmenity.name === name && focusedAmenity.layerKey === layerKey;
+  focusedAmenity = same ? null : { layerKey, name, latitude, longitude, distance };
+  const readout = document.querySelector('#hud-amenity');
+  if (readout) {
+    readout.textContent = focusedAmenity
+      ? `${String(name).toUpperCase()} · ${Number.isFinite(distance) ? Math.round(distance) + ' M STRAIGHT LINE' : 'DISTANCE UNKNOWN'}`
+      : '—';
+  }
+  renderDossier();
+  syncScene(false);
+  if (focusedAmenity && viewer && sceneReady) {
+    const centre = Cesium.Cartesian3.fromDegrees(longitude, latitude, 0);
+    camera().flyToBoundingSphere(new Cesium.BoundingSphere(centre, 120), {
+      duration: 1.2,
+      offset: new Cesium.HeadingPitchRange(camera().heading, Cesium.Math.toRadians(-40), 500),
+    });
+  }
+}
+
+document.addEventListener('click', event => {
+  const chip = event.target.closest('.chip-click');
+  if (!chip) return;
+  focusAmenity(chip.dataset.amenity, chip.dataset.name,
+    Number(chip.dataset.lat), Number(chip.dataset.lon), Number(chip.dataset.distance));
+});
+
 function nearbyLayer(candidate) {
   const n = candidate.nearby || {};
   if (n.status === 'verified') {
     const chips = [];
     for (const [key, label] of [['mrt_stations','MRT'],['bus_stops','Bus'],['groceries','Grocery'],['schools','School']]) {
-      for (const item of (n[key] || []).slice(0, 2)) {
-        chips.push(`<span class="chip">${escapeHtml(label)} · ${escapeHtml(item.name)} · ${escapeHtml(String(item.straight_line_distance_m))}m*</span>`);
+      for (const item of (n[key] || [])) {
+        chips.push(amenityChip(label, key, item));
       }
     }
     const body = chips.length ? `<div class="chips">${chips.join('')}</div>` : 'No amenities found in the search radius.';
@@ -1196,6 +1275,9 @@ function renderDossier() {
 function track(i) {
   state.tracked = (state.tracked === i) ? null : i;
   document.querySelector('#hud-track').textContent = state.tracked === null ? 'NONE' : tagOf(state.tracked);
+  // A pinned amenity belongs to the property it was opened from.
+  focusedAmenity = null;
+  document.querySelector('#hud-amenity').textContent = '—';
   renderContacts();
   renderDossier();
   syncScene(false);

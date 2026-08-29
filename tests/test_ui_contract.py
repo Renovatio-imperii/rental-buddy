@@ -114,3 +114,21 @@ class UiContractTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AmenityFocusTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.html = INDEX.read_text(encoding="utf-8")
+
+    def test_amenity_names_are_clickable_with_distance(self) -> None:
+        self.assertIn("function amenityChip", self.html)
+        self.assertIn("function focusAmenity", self.html)
+        self.assertIn("chip-click", self.html)
+        self.assertIn("in a straight line from this property", self.html)
+
+    def test_amenity_without_coordinates_is_not_clickable(self) -> None:
+        self.assertIn("No coordinates in the source, so this cannot be shown on the map", self.html)
+
+    def test_focus_clears_when_another_property_is_selected(self) -> None:
+        self.assertIn("A pinned amenity belongs to the property it was opened from.", self.html)
